@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Modules\Business\Models;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
+
+#[Fillable([
+    'name',
+    'slug',
+    'category',
+    'description',
+    'city',
+    'state',
+    'country',
+    'email',
+    'phone',
+    'website_url',
+    'address',
+])]
+class Business extends Model
+{
+    public const string STATUS_DRAFT = 'draft';
+
+    protected $table = 'businesses';
+
+    protected $attributes = [
+        'status' => self::STATUS_DRAFT,
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'user_id' => 'integer',
+            'status' => 'string',
+        ];
+    }
+
+    /**
+     * Boot model lifecycle hooks for safe slug generation.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Business $business): void {
+            $source = filled($business->slug) ? $business->slug : $business->name;
+            $business->slug = static::generateUniqueSlug((string) $source);
+
+            if (blank($business->status)) {
+                $business->status = self::STATUS_DRAFT;
+            }
+        });
+    }
+
+    /**
+     * Generate a unique URL-safe slug, resolving collisions with a numeric suffix.
+     */
+    public static function generateUniqueSlug(string $value, ?int $ignoreId = null): string
+    {
+        $baseSlug = Str::slug($value);
+
+        if ($baseSlug === '') {
+            $baseSlug = 'business';
+        }
+
+        $candidate = $baseSlug;
+        $suffix = 2;
+
+        while (static::query()
+            ->where('slug', $candidate)
+            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->exists()
+        ) {
+            $candidate = "{$baseSlug}-{$suffix}";
+            $suffix++;
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * Get the owning user for the business, if assigned.
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
