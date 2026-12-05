@@ -32,6 +32,12 @@
                 <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-amber-300">
                     Unavailable / Errors: <strong>{{ $summary['attention'] }}</strong>
                 </span>
+                <a
+                    href="{{ route('businesses.verification.index', $business) }}"
+                    class="inline-flex items-center gap-1.5 rounded-full bg-indigo-500 px-3.5 py-1.5 font-semibold text-white transition hover:bg-indigo-400"
+                >
+                    Verification Dashboard &rarr;
+                </a>
             </div>
         </div>
 

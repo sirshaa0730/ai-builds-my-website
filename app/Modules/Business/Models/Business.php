@@ -4,6 +4,8 @@ namespace App\Modules\Business\Models;
 
 use App\Models\User;
 use App\Modules\Sources\Models\BusinessSource;
+use App\Modules\Verification\Models\BusinessFact;
+use App\Modules\Verification\Models\ClarificationQuestion;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -101,5 +103,21 @@ class Business extends Model
     public function sources(): HasMany
     {
         return $this->hasMany(BusinessSource::class)->latest();
+    }
+
+    /**
+     * Get all extracted and verified facts for this business.
+     */
+    public function facts(): HasMany
+    {
+        return $this->hasMany(BusinessFact::class)->latest();
+    }
+
+    /**
+     * Get all clarification questions for this business.
+     */
+    public function clarificationQuestions(): HasMany
+    {
+        return $this->hasMany(ClarificationQuestion::class)->latest();
     }
 }

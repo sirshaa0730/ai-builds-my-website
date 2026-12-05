@@ -3,9 +3,11 @@
 namespace App\Modules\Sources\Models;
 
 use App\Modules\Business\Models\Business;
+use App\Modules\Verification\Models\FactEvidence;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'source_type',
@@ -116,6 +118,11 @@ class BusinessSource extends Model
     public function business(): BelongsTo
     {
         return $this->belongsTo(Business::class);
+    }
+
+    public function factEvidences(): HasMany
+    {
+        return $this->hasMany(FactEvidence::class, 'business_source_id');
     }
 
     public function isFileSource(): bool

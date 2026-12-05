@@ -2,6 +2,7 @@
 
 use App\Modules\Business\Http\Controllers\BusinessController;
 use App\Modules\Sources\Http\Controllers\BusinessSourceController;
+use App\Modules\Verification\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
@@ -27,4 +28,26 @@ Route::prefix('/businesses/{business}/sources')
         Route::delete('/{source}', [BusinessSourceController::class, 'destroy'])
             ->scopeBindings()
             ->name('destroy');
+    });
+
+Route::prefix('/businesses/{business}/verification')
+    ->name('businesses.verification.')
+    ->group(function (): void {
+        Route::get('/', [VerificationController::class, 'index'])
+            ->name('index');
+
+        Route::post('/extract', [VerificationController::class, 'extract'])
+            ->name('extract');
+
+        Route::post('/facts/{fact}/confirm', [VerificationController::class, 'confirmFact'])
+            ->scopeBindings()
+            ->name('facts.confirm');
+
+        Route::post('/facts/{fact}/reject', [VerificationController::class, 'rejectFact'])
+            ->scopeBindings()
+            ->name('facts.reject');
+
+        Route::post('/clarifications/{clarificationQuestion}/answer', [VerificationController::class, 'answerClarification'])
+            ->scopeBindings()
+            ->name('clarifications.answer');
     });
