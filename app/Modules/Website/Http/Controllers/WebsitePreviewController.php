@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Modules\Website\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\AI\Exceptions\MalformedAiResponseException;
+use App\Modules\AI\Exceptions\MissingGeminiConfigurationException;
+use App\Modules\Business\Models\Business;
+use App\Modules\Sources\Models\BusinessSource;
+use App\Modules\Website\Actions\GenerateBusinessWebsite;
+use App\Modules\Website\Actions\RegenerateWebsiteSection;
+use App\Modules\Website\Actions\UpdateWebsiteSection;
+use App\Modules\Website\Http\Requests\GenerateWebsiteRequest;
+use App\Modules\Website\Http\Requests\RegenerateSectionRequest;
+use App\Modules\Website\Http\Requests\UpdateSectionRequest;
+use App\Modules\Website\Models\WebsiteSection;
+use App\Modules\Website\Services\VerifiedWebsiteContextBuilder;
+use App\Modules\Website\Services\WebsitePayloadValidator;
+use App\Modules\Website\Services\WebsiteThemeRegistry;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class WebsitePreviewController extends Controller
+{
+    public function preview(
+        Request $request,
+        Business $business,
+        WebsiteThemeRegistry $themeRegistry,
+        VerifiedWebsiteContextBuilder $contextBuilder,
+        WebsitePayloadValidator $payloadValidator,
+    ): View {
+        $this->authorizeBusinessAccess($request, $business);
+
+        $website = $business->website()->with('sections')->first();
+        $recommendedTheme = $themeRegistry->recommendForCategory($business->category);
+        $activeThemeKey = $website?->theme ?? $recommendedTheme;
+        $themeTokens = $themeRegistry->get($activeThemeKey);
+        $context = $contextBuilder->build($business);
+
+        $visibleSections = $website
+            ? $website->sections->where('is_visible', true)->values()
+            : collect();
+
+        return view('website.preview', [
+            'business' => $business,
+            'website' => $website,
+            'allSections' => $website?->sections ?? collect(),
+            'visibleSections' => $visibleSections,
+            'themes' => $themeRegistry->all(),
+            'activeThemeKey' => $activeThemeKey,
+            'recommendedTheme' => $recommendedTheme,
+            'themeTokens' => $themeTokens,
+            'context' => $context,
+            'payloadValidator' => $payloadValidator,
+        ]);
+    }
+
+    public function generate(
+        GenerateWebsiteRequest $request,
+        Business $business,
+        GenerateBusinessWebsite $generateWebsite,
+    ): RedirectResponse {
+        $this->authorizeBusinessAccess($request, $business);
+
+        try {
+            $website = $generateWebsite->execute($business, $request->validated('theme'));
+        } catch (MissingGeminiConfigurationException|MalformedAiResponseException $exception) {
+            return redirect()
+                ->route('businesses.website.preview', $business)
+                ->withErrors(['generation' => $exception->getMessage()]);
+        }
+
+        return redirect()
+            ->route('businesses.website.preview', $business)
+            ->with('status', "Draft website \"{$website->title}\" generated with {$website->sections->count()} section(s).");
+    }
+
+    public function regenerateSection(
+        RegenerateSectionRequest $request,
+        Business $business,
+        WebsiteSection $section,
+        RegenerateWebsiteSection $regenerateSection,
+    ): RedirectResponse {
+        $this->authorizeBusinessAccess($request, $business);
+
+        $website = $business->website()->firstOrFail();
+        abort_if((int) $section->website_id !== (int) $website->id, 404);
+
+        try {
+            $regenerateSection->execute(
+                $business,
+                $website,
+                $section,
+                $request->validated('guidance'),
+            );
+        } catch (MissingGeminiConfigurationException|MalformedAiResponseException $exception) {
+            return redirect()
+                ->route('businesses.website.preview', $business)
+                ->withErrors(['regeneration' => $exception->getMessage()]);
+        }
+
+        return redirect()
+            ->route('businesses.website.preview', $business)
+            ->with('status', "Section \"{$section->typeLabel()}\" regenerated safely.");
+    }
+
+    public function updateSection(
+        UpdateSectionRequest $request,
+        Business $business,
+        WebsiteSection $section,
+        UpdateWebsiteSection $updateSection,
+    ): RedirectResponse {
+        $this->authorizeBusinessAccess($request, $business);
+
+        $website = $business->website()->firstOrFail();
+        abort_if((int) $section->website_id !== (int) $website->id, 404);
+
+        $updateSection->execute($section, $request->validated());
+
+        return redirect()
+            ->route('businesses.website.preview', $business)
+            ->with('status', "Section \"{$section->typeLabel()}\" updated.");
+    }
+
+    public function media(
+        Request $request,
+        Business $business,
+        BusinessSource $source,
+    ): StreamedResponse {
+        $this->authorizeBusinessAccess($request, $business);
+        abort_if((int) $source->business_id !== (int) $business->id, 404);
+        abort_if(blank($source->storage_path) || ! in_array($source->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
+
+        $disk = Storage::disk('local');
+        abort_if(! $disk->exists($source->storage_path), 404);
+
+        return $disk->response($source->storage_path, null, [
+            'Content-Type' => $source->mime_type,
+            'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
+    private function authorizeBusinessAccess(Request $request, Business $business): void
+    {
+        if ($business->user_id !== null && (int) $request->user()?->id !== (int) $business->user_id) {
+            abort(403, 'You do not have permission to access this draft website.');
+        }
+    }
+}

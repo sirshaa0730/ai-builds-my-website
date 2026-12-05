@@ -3,6 +3,7 @@
 use App\Modules\Business\Http\Controllers\BusinessController;
 use App\Modules\Sources\Http\Controllers\BusinessSourceController;
 use App\Modules\Verification\Http\Controllers\VerificationController;
+use App\Modules\Website\Http\Controllers\WebsitePreviewController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
@@ -50,4 +51,24 @@ Route::prefix('/businesses/{business}/verification')
         Route::post('/clarifications/{clarificationQuestion}/answer', [VerificationController::class, 'answerClarification'])
             ->scopeBindings()
             ->name('clarifications.answer');
+    });
+
+Route::prefix('/businesses/{business}/website')
+    ->name('businesses.website.')
+    ->group(function (): void {
+        Route::get('/', [WebsitePreviewController::class, 'preview'])
+            ->name('preview');
+
+        Route::post('/generate', [WebsitePreviewController::class, 'generate'])
+            ->name('generate');
+
+        Route::post('/sections/{section}/regenerate', [WebsitePreviewController::class, 'regenerateSection'])
+            ->name('sections.regenerate');
+
+        Route::patch('/sections/{section}', [WebsitePreviewController::class, 'updateSection'])
+            ->name('sections.update');
+
+        Route::get('/media/{source}', [WebsitePreviewController::class, 'media'])
+            ->scopeBindings()
+            ->name('media');
     });

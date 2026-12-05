@@ -25,4 +25,33 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+
+    const viewportFrame = document.querySelector('[data-preview-viewport]');
+    const viewportButtons = document.querySelectorAll('[data-viewport-mode]');
+
+    if (viewportFrame && viewportButtons.length > 0) {
+        const modeWidths = {
+            desktop: 'max-w-full',
+            tablet: 'max-w-[768px]',
+            mobile: 'max-w-[390px]',
+        };
+
+        viewportButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                const mode = button.getAttribute('data-viewport-mode') || 'desktop';
+
+                Object.values(modeWidths).forEach((cls) => viewportFrame.classList.remove(cls));
+                viewportFrame.classList.add(modeWidths[mode] || modeWidths.desktop);
+
+                viewportButtons.forEach((btn) => {
+                    const isActive = btn === button;
+                    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                    btn.classList.toggle('bg-indigo-500', isActive);
+                    btn.classList.toggle('text-white', isActive);
+                    btn.classList.toggle('bg-slate-900', !isActive);
+                    btn.classList.toggle('text-slate-300', !isActive);
+                });
+            });
+        });
+    }
 });

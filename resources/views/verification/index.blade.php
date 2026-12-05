@@ -37,6 +37,13 @@
                         <span data-label-loading class="hidden items-center gap-2">Analyzing Sources...</span>
                     </button>
                 </form>
+
+                <a
+                    href="{{ route('businesses.website.preview', $business) }}"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-4 py-2 text-xs font-semibold text-indigo-100 transition hover:bg-indigo-500/25 hover:text-white"
+                >
+                    Website Preview &rarr;
+                </a>
             </div>
         </div>
 

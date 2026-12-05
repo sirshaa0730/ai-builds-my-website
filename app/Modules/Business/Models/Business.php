@@ -6,10 +6,12 @@ use App\Models\User;
 use App\Modules\Sources\Models\BusinessSource;
 use App\Modules\Verification\Models\BusinessFact;
 use App\Modules\Verification\Models\ClarificationQuestion;
+use App\Modules\Website\Models\Website;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 #[Fillable([
@@ -119,5 +121,13 @@ class Business extends Model
     public function clarificationQuestions(): HasMany
     {
         return $this->hasMany(ClarificationQuestion::class)->latest();
+    }
+
+    /**
+     * Get the draft or generated website for this business.
+     */
+    public function website(): HasOne
+    {
+        return $this->hasOne(Website::class)->latestOfMany();
     }
 }
