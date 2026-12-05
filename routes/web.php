@@ -1,12 +1,17 @@
 <?php
 
 use App\Modules\Business\Http\Controllers\BusinessController;
+use App\Modules\Publishing\Http\Controllers\PublicWebsiteController;
+use App\Modules\Publishing\Http\Controllers\PublishController;
 use App\Modules\Sources\Http\Controllers\BusinessSourceController;
 use App\Modules\Verification\Http\Controllers\VerificationController;
 use App\Modules\Website\Http\Controllers\WebsitePreviewController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
+
+Route::get('/sites/{slug}', [PublicWebsiteController::class, 'show'])
+    ->name('sites.show');
 
 Route::get('/businesses/create', [BusinessController::class, 'create'])
     ->name('businesses.create');
@@ -61,6 +66,12 @@ Route::prefix('/businesses/{business}/website')
 
         Route::post('/generate', [WebsitePreviewController::class, 'generate'])
             ->name('generate');
+
+        Route::post('/publish', [PublishController::class, 'publish'])
+            ->name('publish');
+
+        Route::post('/unpublish', [PublishController::class, 'unpublish'])
+            ->name('unpublish');
 
         Route::post('/sections/{section}/regenerate', [WebsitePreviewController::class, 'regenerateSection'])
             ->name('sections.regenerate');

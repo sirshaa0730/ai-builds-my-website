@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full antialiased">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="description" content="{{ \Illuminate\Support\Str::limit($metaDescription, 160) }}">
+        <meta name="robots" content="index, follow">
+
+        <title>{{ $website->title }}</title>
+
+        @fonts
+        @vite(['resources/css/app.css'])
+    </head>
+    <body class="min-h-full {{ $themeTokens['page_bg'] }}">
+        <main>
+            @include('website.partials.renderer', [
+                'website' => $website,
+                'visibleSections' => $visibleSections,
+                'themeTokens' => $themeTokens,
+                'payloadValidator' => $payloadValidator,
+                'isPublicView' => true,
+            ])
+        </main>
+    </body>
+</html>

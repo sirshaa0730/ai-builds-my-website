@@ -3,16 +3,19 @@
     /** @var \Illuminate\Support\Collection<int, \App\Modules\Website\Models\WebsiteSection> $visibleSections */
     /** @var array<string, mixed> $themeTokens */
     /** @var \App\Modules\Website\Services\WebsitePayloadValidator $payloadValidator */
+    $isPublicView = $isPublicView ?? false;
 @endphp
 
-<div class="overflow-hidden rounded-2xl border {{ $themeTokens['border'] }} {{ $themeTokens['page_bg'] }} shadow-2xl">
-    {{-- Draft Watermark Banner inside Preview --}}
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b {{ $themeTokens['border'] }} px-6 py-3 text-xs {{ $themeTokens['surface_bg'] }}">
-        <span class="font-semibold {{ $themeTokens['text_primary'] }}">{{ $website->title }}</span>
-        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-medium {{ $themeTokens['badge'] }}">
-            {{ $themeTokens['label'] }} &middot; {{ ucfirst($website->status) }} Preview
-        </span>
-    </div>
+<div class="{{ $isPublicView ? 'min-h-screen' : 'overflow-hidden rounded-2xl border '.$themeTokens['border'].' shadow-2xl' }} {{ $themeTokens['page_bg'] }}">
+    @unless ($isPublicView)
+        {{-- Draft Watermark Banner inside Preview --}}
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b {{ $themeTokens['border'] }} px-6 py-3 text-xs {{ $themeTokens['surface_bg'] }}">
+            <span class="font-semibold {{ $themeTokens['text_primary'] }}">{{ $website->title }}</span>
+            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-medium {{ $themeTokens['badge'] }}">
+                {{ $themeTokens['label'] }} &middot; {{ ucfirst($website->status) }} Preview
+            </span>
+        </div>
+    @endunless
 
     @if ($visibleSections->isEmpty())
         <div class="px-6 py-20 text-center">

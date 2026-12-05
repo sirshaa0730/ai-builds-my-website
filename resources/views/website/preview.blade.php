@@ -11,11 +11,21 @@
                     <p class="text-xs font-semibold uppercase tracking-wider text-indigo-400">
                         Step 4 &middot; AI Website Generation &amp; Live Preview
                     </p>
-                    <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-300">
-                        Draft &middot; Unpublished
-                    </span>
+                    @if ($website && $website->isPublished())
+                        <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
+                            Published &middot; v{{ $website->published_version }}
+                        </span>
+                    @elseif ($website && $website->isUnpublished())
+                        <span class="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-300">
+                            Unpublished
+                        </span>
+                    @else
+                        <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-300">
+                            Draft &middot; Unpublished
+                        </span>
+                    @endif
                     @if ($website)
-                        <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                        <span class="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
                             {{ ucfirst($website->generation_status) }}
                         </span>
                     @endif
@@ -128,6 +138,104 @@
                 </button>
             </div>
         </div>
+
+        @if ($website !== null)
+            {{-- Owner Publishing Controls --}}
+            <section class="mb-6 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-sm font-semibold text-white">Public Website Publishing</h2>
+                            <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium {{ $website->isPublished() ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 bg-slate-800 text-slate-300' }}">
+                                Status: {{ ucfirst($website->status) }}
+                            </span>
+                            @if ($website->published_version > 0)
+                                <span class="text-xs text-slate-400">Snapshot v{{ $website->published_version }}</span>
+                            @endif
+                        </div>
+
+                        <p class="text-xs text-slate-400">
+                            @if ($website->isPublished() && $website->published_at)
+                                Published on {{ $website->published_at->toDayDateTimeString() }} UTC. Draft edits remain private until you republish.
+                            @elseif ($website->isUnpublished() && $website->last_unpublished_at)
+                                Unpublished on {{ $website->last_unpublished_at->toDayDateTimeString() }} UTC. Public URL is inactive; draft sections are preserved.
+                            @else
+                                Website is currently a private draft. Publishing validates all facts and freezes a safe public snapshot.
+                            @endif
+                        </p>
+
+                        @if ($website->isPublished())
+                            @php
+                                $publicUrl = route('sites.show', $website->slug);
+                            @endphp
+                            <div class="mt-2 flex flex-wrap items-center gap-2 pt-1">
+                                <span class="rounded-lg border border-emerald-500/30 bg-slate-950 px-3 py-1.5 font-mono text-xs text-emerald-300">
+                                    {{ $publicUrl }}
+                                </span>
+                                <button
+                                    type="button"
+                                    data-copy-url="{{ $publicUrl }}"
+                                    class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+                                >
+                                    Copy Public URL
+                                </button>
+                                <a
+                                    href="{{ $publicUrl }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                                >
+                                    Open Public Site &nearr;
+                                </a>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <form
+                            action="{{ route('businesses.website.publish', $business) }}"
+                            method="POST"
+                            onsubmit="return confirm('Publish verified website snapshot to the public route?');"
+                            class="flex flex-wrap items-center gap-2"
+                        >
+                            @csrf
+                            <label for="publish-slug" class="sr-only">Public Slug</label>
+                            <input
+                                id="publish-slug"
+                                name="slug"
+                                type="text"
+                                maxlength="100"
+                                value="{{ old('slug', $website->slug) }}"
+                                placeholder="public-url-slug"
+                                class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                            >
+                            <button
+                                type="submit"
+                                class="inline-flex items-center rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-500"
+                            >
+                                {{ $website->isPublished() ? 'Republish Updates' : 'Publish Website' }}
+                            </button>
+                        </form>
+
+                        @if ($website->isPublished())
+                            <form
+                                action="{{ route('businesses.website.unpublish', $business) }}"
+                                method="POST"
+                                onsubmit="return confirm('Take this public website offline immediately? Your draft will be preserved.');"
+                            >
+                                @csrf
+                                <button
+                                    type="submit"
+                                    class="inline-flex items-center rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 hover:text-white"
+                                >
+                                    Unpublish Website
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            </section>
+        @endif
 
         {{-- Live Website Preview Frame --}}
         @if ($website === null)

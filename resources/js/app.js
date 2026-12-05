@@ -54,4 +54,25 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
     }
+
+    const copyButtons = document.querySelectorAll('[data-copy-url]');
+    copyButtons.forEach((button) => {
+        button.addEventListener('click', async () => {
+            const url = button.getAttribute('data-copy-url');
+            if (!url || !navigator.clipboard) {
+                return;
+            }
+
+            try {
+                await navigator.clipboard.writeText(url);
+                const original = button.textContent;
+                button.textContent = 'Copied!';
+                setTimeout(() => {
+                    button.textContent = original;
+                }, 1800);
+            } catch {
+                // Clipboard permission denied; URL remains selectable
+            }
+        });
+    });
 });

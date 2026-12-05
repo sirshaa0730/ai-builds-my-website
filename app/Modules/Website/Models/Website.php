@@ -3,14 +3,18 @@
 namespace App\Modules\Website\Models;
 
 use App\Modules\Business\Models\Business;
+use App\Modules\Publishing\Services\PublicSlugService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 
 class Website extends Model
 {
     public const string STATUS_DRAFT = 'draft';
+
+    public const string STATUS_PUBLISHED = 'published';
+
+    public const string STATUS_UNPUBLISHED = 'unpublished';
 
     public const string GEN_STATUS_PENDING = 'pending';
 
@@ -27,6 +31,7 @@ class Website extends Model
         'template_identifier' => 'standard_landing',
         'status' => self::STATUS_DRAFT,
         'generation_status' => self::GEN_STATUS_PENDING,
+        'published_version' => 0,
     ];
 
     /**
@@ -38,6 +43,10 @@ class Website extends Model
             'business_id' => 'integer',
             'generated_content' => 'array',
             'generated_at' => 'datetime',
+            'published_version' => 'integer',
+            'published_snapshot' => 'array',
+            'published_at' => 'datetime',
+            'last_unpublished_at' => 'datetime',
         ];
     }
 
@@ -55,24 +64,7 @@ class Website extends Model
 
     public static function generateUniqueSlug(string $value, ?int $ignoreId = null): string
     {
-        $baseSlug = Str::slug($value);
-        if ($baseSlug === '') {
-            $baseSlug = 'website';
-        }
-
-        $candidate = $baseSlug;
-        $suffix = 2;
-
-        while (static::query()
-            ->where('slug', $candidate)
-            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
-            ->exists()
-        ) {
-            $candidate = "{$baseSlug}-{$suffix}";
-            $suffix++;
-        }
-
-        return $candidate;
+        return app(PublicSlugService::class)->generateSafeUniqueSlug($value, $ignoreId);
     }
 
     public function business(): BelongsTo
@@ -90,5 +82,15 @@ class Website extends Model
     public function isDraft(): bool
     {
         return $this->status === self::STATUS_DRAFT;
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->status === self::STATUS_PUBLISHED;
+    }
+
+    public function isUnpublished(): bool
+    {
+        return $this->status === self::STATUS_UNPUBLISHED;
     }
 }
