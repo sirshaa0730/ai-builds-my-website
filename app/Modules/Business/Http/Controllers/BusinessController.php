@@ -32,6 +32,7 @@ class BusinessController extends Controller
             ->route('businesses.create')
             ->with('status', "Business \"{$business->name}\" has been created as a draft.")
             ->with('created_business', [
+                'id' => $business->id,
                 'name' => $business->name,
                 'slug' => $business->slug,
                 'status' => $business->status,

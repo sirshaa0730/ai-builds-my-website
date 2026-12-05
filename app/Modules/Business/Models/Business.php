@@ -3,9 +3,11 @@
 namespace App\Modules\Business\Models;
 
 use App\Models\User;
+use App\Modules\Sources\Models\BusinessSource;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 #[Fillable([
@@ -91,5 +93,13 @@ class Business extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get all ingested sources belonging to this business.
+     */
+    public function sources(): HasMany
+    {
+        return $this->hasMany(BusinessSource::class)->latest();
     }
 }

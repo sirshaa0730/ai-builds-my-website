@@ -57,6 +57,17 @@
                                     </dd>
                                 </div>
                             </dl>
+                            @if (isset($createdBusiness['id']))
+                                <div class="mt-3">
+                                    <a
+                                        href="{{ route('businesses.sources.index', $createdBusiness['id']) }}"
+                                        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/30 hover:text-white"
+                                    >
+                                        Manage Business Sources
+                                        <span aria-hidden="true">&rarr;</span>
+                                    </a>
+                                </div>
+                            @endif
                         @endif
                     </div>
                 </div>
