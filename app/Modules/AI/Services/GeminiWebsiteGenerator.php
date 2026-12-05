@@ -19,7 +19,7 @@ class GeminiWebsiteGenerator
 {
     private const int CONNECT_TIMEOUT_SECONDS = 5;
 
-    private const int REQUEST_TIMEOUT_SECONDS = 30;
+    private const int REQUEST_TIMEOUT_SECONDS = 45;
 
     public function __construct(
         private readonly WebsitePayloadValidator $validator,
@@ -209,11 +209,16 @@ PROMPT;
         }
 
         if (! $response->successful()) {
+            $apiError = $response->json('error.message');
+            $detail = is_string($apiError) && $apiError !== ''
+                ? ' '.Str::limit(trim($apiError), 220)
+                : '';
+
             Log::warning('Gemini API returned non-success status during website generation.', array_merge($logContext, [
                 'status' => $response->status(),
             ]));
 
-            throw new MalformedAiResponseException("Gemini API returned HTTP {$response->status()}.");
+            throw new MalformedAiResponseException("Gemini API returned HTTP {$response->status()}.{$detail}");
         }
 
         $candidateText = $response->json('candidates.0.content.parts.0.text');
