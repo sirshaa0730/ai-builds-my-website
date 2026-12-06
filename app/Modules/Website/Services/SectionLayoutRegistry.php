@@ -2,6 +2,7 @@
 
 namespace App\Modules\Website\Services;
 
+use App\Modules\Business\Models\Business;
 use App\Modules\Website\Models\WebsiteSection;
 
 class SectionLayoutRegistry
@@ -103,6 +104,24 @@ class SectionLayoutRegistry
     }
 
     /**
+     * Recommend extensible section and layout guidance combining category, verified description, offerings, and design brief.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array{recommended_sections: list<string>, layout_hints: array<string, string>}
+     */
+    public function recommendProfile(Business $business, array $context = [], ?string $designBrief = null): array
+    {
+        $combinedSignal = implode(' ', array_filter([
+            (string) ($context['business']['category'] ?? $business->category ?? ''),
+            (string) ($context['business']['description'] ?? $business->description ?? ''),
+            implode(' ', is_array($context['verified_offerings'] ?? null) ? $context['verified_offerings'] : []),
+            (string) ($designBrief ?? ''),
+        ]));
+
+        return $this->recommendProfileForCategory($combinedSignal);
+    }
+
+    /**
      * Recommend category-appropriate section sets and layout preferences without hardcoding content.
      *
      * @return array{recommended_sections: list<string>, layout_hints: array<string, string>}
@@ -111,7 +130,7 @@ class SectionLayoutRegistry
     {
         $value = strtolower((string) $category);
 
-        if (preg_match('/restaurant|bistro|bakery|cafe|coffee|pizza|dining/', $value) === 1) {
+        if (preg_match('/restaurant|bistro|bakery|cafe|coffee|pizza|dining|patisserie|catering|kitchen/', $value) === 1) {
             return [
                 'recommended_sections' => ['hero', 'about', 'products', 'pricing', 'gallery', 'business_info', 'location', 'contact', 'footer'],
                 'layout_hints' => [
@@ -123,7 +142,32 @@ class SectionLayoutRegistry
             ];
         }
 
-        if (preg_match('/fashion|boutique|apparel|clothing|jewelry|luxury/', $value) === 1) {
+        if (preg_match('/law|legal|attorney|solicitor|barrister|accounting|tax|audit|finance|advisory|wealth|consulting|insurance/', $value) === 1) {
+            return [
+                'recommended_sections' => ['hero', 'services', 'about', 'features', 'how_it_works', 'faq', 'cta_banner', 'contact', 'footer'],
+                'layout_hints' => [
+                    'hero' => 'editorial',
+                    'about' => 'editorial_content',
+                    'services' => 'grid_2',
+                    'features' => 'feature_rows',
+                    'how_it_works' => 'numbered_steps',
+                ],
+            ];
+        }
+
+        if (preg_match('/clinic|dental|medical|doctor|physio|chiropractic|therapy|wellness|healthcare|veterinary|optometry/', $value) === 1) {
+            return [
+                'recommended_sections' => ['hero', 'services', 'about', 'how_it_works', 'features', 'faq', 'location', 'contact', 'footer'],
+                'layout_hints' => [
+                    'hero' => 'split_left',
+                    'services' => 'grid_3',
+                    'about' => 'text_image_split',
+                    'how_it_works' => 'numbered_steps',
+                ],
+            ];
+        }
+
+        if (preg_match('/fashion|boutique|apparel|clothing|jewelry|luxury|atelier|tailor/', $value) === 1) {
             return [
                 'recommended_sections' => ['hero', 'products', 'gallery', 'about', 'business_info', 'contact', 'footer'],
                 'layout_hints' => [
@@ -135,7 +179,19 @@ class SectionLayoutRegistry
             ];
         }
 
-        if (preg_match('/saas|software|tech|cloud|platform|ai|app/', $value) === 1) {
+        if (preg_match('/ceramics|pottery|florist|bookstore|bookshop|retail|goods|homeware|artisan|store|shop/', $value) === 1) {
+            return [
+                'recommended_sections' => ['hero', 'products', 'about', 'gallery', 'business_info', 'contact', 'footer'],
+                'layout_hints' => [
+                    'hero' => 'split_left',
+                    'products' => 'featured_card',
+                    'about' => 'text_image_split',
+                    'gallery' => 'masonry',
+                ],
+            ];
+        }
+
+        if (preg_match('/saas|software|tech|cloud|platform|ai|app|analytics|cybersecurity|devtools/', $value) === 1) {
             return [
                 'recommended_sections' => ['hero', 'features', 'how_it_works', 'services', 'pricing', 'faq', 'cta_banner', 'contact', 'footer'],
                 'layout_hints' => [
@@ -147,7 +203,7 @@ class SectionLayoutRegistry
             ];
         }
 
-        if (preg_match('/architecture|interior|design studio|engineering/', $value) === 1) {
+        if (preg_match('/architecture|interior|design studio|engineering|urban design|landscape/', $value) === 1) {
             return [
                 'recommended_sections' => ['hero', 'portfolio', 'services', 'about', 'gallery', 'location', 'contact', 'footer'],
                 'layout_hints' => [
@@ -159,7 +215,7 @@ class SectionLayoutRegistry
             ];
         }
 
-        if (preg_match('/education|academy|learning|course|school|training|coaching/', $value) === 1) {
+        if (preg_match('/education|academy|learning|course|school|training|coaching|workshop/', $value) === 1) {
             return [
                 'recommended_sections' => ['hero', 'courses', 'features', 'how_it_works', 'pricing', 'faq', 'cta_banner', 'contact', 'footer'],
                 'layout_hints' => [
@@ -171,7 +227,7 @@ class SectionLayoutRegistry
             ];
         }
 
-        if (preg_match('/portfolio|freelance|photographer|artist|creative|consultant/', $value) === 1) {
+        if (preg_match('/portfolio|freelance|photographer|artist|creative|consultant|illustrator|agency/', $value) === 1) {
             return [
                 'recommended_sections' => ['hero', 'about', 'portfolio', 'services', 'cta_banner', 'contact', 'footer'],
                 'layout_hints' => [

@@ -4,6 +4,7 @@ namespace App\Modules\Website\Actions;
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Website\Models\Website;
+use App\Modules\Website\Services\VerifiedWebsiteContextBuilder;
 use App\Modules\Website\Services\VisualIdentityResolver;
 use Illuminate\Support\Facades\DB;
 
@@ -11,6 +12,7 @@ class UpdateVisualIdentity
 {
     public function __construct(
         private readonly VisualIdentityResolver $resolver,
+        private readonly VerifiedWebsiteContextBuilder $contextBuilder,
     ) {}
 
     /**
@@ -54,10 +56,12 @@ class UpdateVisualIdentity
     public function resetToAiRecommendation(Website $website, Business $business): Website
     {
         return DB::transaction(function () use ($website, $business): Website {
+            $context = $this->contextBuilder->build($business);
             $recommended = $this->resolver->recommendForBusiness(
                 $business,
                 $website->theme,
                 $website->design_brief,
+                $context,
             );
 
             $website->visual_identity = $recommended;

@@ -47,11 +47,40 @@ class GeminiWebsiteGenerator
         $themeInfo = $this->themeRegistry->get($selectedTheme);
         $allowedSections = implode(', ', WebsiteSection::ALLOWED_TYPES);
         $variantMatrix = $this->formatAllowedVariantsForPrompt();
-        $profile = $this->layoutRegistry->recommendProfileForCategory($business->category);
-        $recommendedSections = implode(', ', $profile['recommended_sections']);
-        $layoutHintsJson = json_encode($profile['layout_hints'], JSON_UNESCAPED_SLASHES) ?: '{}';
-        $contextJson = $this->encodeSafeContext($context);
         $sanitizedBrief = $this->sanitizeDesignBrief($designBrief);
+        $profile = $this->layoutRegistry->recommendProfile($business, $context, $sanitizedBrief);
+
+        $hasApprovedImages = ! empty($context['gallery_images']);
+        $hasVerifiedPrices = ! empty($context['allowed_prices']);
+        $suggestedSections = array_values(array_filter(
+            $profile['recommended_sections'],
+            function (string $type) use ($hasApprovedImages, $hasVerifiedPrices): bool {
+                if ($type === WebsiteSection::TYPE_GALLERY && ! $hasApprovedImages) {
+                    return false;
+                }
+                if ($type === WebsiteSection::TYPE_PRICING && ! $hasVerifiedPrices) {
+                    return false;
+                }
+
+                return true;
+            },
+        ));
+
+        $recommendedSections = implode(', ', $suggestedSections);
+        $layoutHintsJson = json_encode($profile['layout_hints'], JSON_UNESCAPED_SLASHES) ?: '{}';
+        $effectiveCategory = trim((string) ($context['business']['category'] ?? $business->category ?? 'General Business'));
+        $evidenceRules = [];
+        if (! $hasApprovedImages) {
+            $evidenceRules[] = 'Do NOT output a gallery section unless verified gallery_images exist.';
+        }
+        if (! $hasVerifiedPrices) {
+            $evidenceRules[] = 'Do NOT output a pricing section because no verified prices exist in <verified_business_context>.';
+        }
+        $evidenceRuleLine = $evidenceRules !== []
+            ? "\n- Evidence constraints: ".implode(' ', $evidenceRules)
+            : '';
+
+        $contextJson = $this->encodeSafeContext($context);
         $designBriefBlock = $sanitizedBrief !== null
             ? "\n<untrusted_design_brief>\n{$sanitizedBrief}\n</untrusted_design_brief>\n"
             : '';
@@ -75,9 +104,9 @@ GOLDEN RULE (STRICT):
 8. Only reference gallery or section images listed verbatim in verified "gallery_images" in <verified_business_context>.
 9. NEVER output HTML, PHP, Blade directives, or executable code. Return pure structured JSON only.
 
-CATEGORY GUIDANCE FOR "{$business->category}":
-- Suggested section flow (adapt to fit verified content and design brief): {$recommendedSections}
-- Suggested layout variants: {$layoutHintsJson}
+CATEGORY GUIDANCE FOR "{$effectiveCategory}":
+- Suggested section flow (select only sections relevant to the actual business and verified context): {$recommendedSections}
+- Suggested layout variants: {$layoutHintsJson}{$evidenceRuleLine}
 
 OUTPUT SCHEMA:
 {
@@ -121,7 +150,7 @@ OUTPUT SCHEMA:
 PROMPT;
 
         $userPrompt = <<<PROMPT
-Generate a structured website for "{$business->name}" (Category: {$business->category}) using visual theme "{$themeInfo['label']}" ({$themeInfo['key']}).{$designBriefBlock}
+Generate a structured website for "{$business->name}" (Category: {$effectiveCategory}) using visual theme "{$themeInfo['label']}" ({$themeInfo['key']}).{$designBriefBlock}
 
 <verified_business_context>
 {$contextJson}
@@ -173,7 +202,15 @@ OUTPUT SCHEMA (JSON object only):
   "body_content": "Updated body content or null",
   "display_order": {$section->display_order},
   "is_visible": true,
-  "content_data": {}
+  "content_data": {
+    "cta_label": "Optional button label",
+    "cta_url": "#section-contact or verified URL",
+    "image": "ONLY an exact URL from verified gallery_images",
+    "images": ["ONLY exact URLs from verified gallery_images"],
+    "items": [
+      { "name": "Verified offering/item name", "description": "Factual description", "price": "ONLY if verified" }
+    ]
+  }
 }
 PROMPT;
 

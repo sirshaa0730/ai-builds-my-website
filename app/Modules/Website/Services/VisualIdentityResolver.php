@@ -45,14 +45,27 @@ class VisualIdentityResolver
     }
 
     /**
-     * Recommend an evidence-free visual identity from category, brief, and website purpose without inventing brand colours.
+     * Recommend an evidence-free visual identity from category, verified context, brief, and website purpose without inventing brand colours.
      *
+     * @param  array<string, mixed>|null  $context
      * @return array<string, mixed>
      */
-    public function recommendForBusiness(Business $business, ?string $selectedTheme = null, ?string $designBrief = null): array
-    {
-        $category = strtolower((string) $business->category);
+    public function recommendForBusiness(
+        Business $business,
+        ?string $selectedTheme = null,
+        ?string $designBrief = null,
+        ?array $context = null,
+    ): array {
+        $effectiveCategory = (string) ($context['business']['category'] ?? $business->category ?? '');
+        $effectiveDescription = (string) ($context['business']['description'] ?? $business->description ?? '');
+        $offerings = is_array($context['verified_offerings'] ?? null)
+            ? implode(' ', $context['verified_offerings'])
+            : '';
+
+        $category = strtolower($effectiveCategory);
+        $contextSignals = strtolower(trim("{$effectiveCategory} {$effectiveDescription} {$offerings}"));
         $brief = strtolower((string) $designBrief);
+        $combined = trim("{$contextSignals} {$brief}");
         $theme = $selectedTheme ?: WebsiteThemeRegistry::THEME_MODERN_MINIMAL;
 
         $paletteKey = 'cool_winter';
@@ -60,26 +73,46 @@ class VisualIdentityResolver
         $presetKey = 'modern_sans';
         $rationale = 'Clean readable structure balanced for service clarity.';
 
-        if (preg_match('/bakery|cafe|coffee|restaurant|bistro|food|pastry|pizza|deli/', $category.' '.$brief) === 1) {
+        if (preg_match('/bakery|cafe|coffee|restaurant|bistro|food|pastry|pizza|deli|patisserie|catering/', $combined) === 1) {
             $paletteKey = 'warm_autumn';
             $appearanceMode = str_contains($brief, 'dark') ? 'dark' : 'light';
             $presetKey = str_contains($brief, 'friendly') ? 'rounded_friendly' : 'editorial_serif';
             $rationale = 'Warm seasonal palette and editorial typography suited to artisanal food and hospitality.';
-        } elseif (preg_match('/architecture|interior|urban design|engineering|studio|portfolio/', $category.' '.$brief) === 1) {
-            $paletteKey = str_contains($brief, 'warm') || str_contains($brief, 'earth') ? 'earthy_neutrals' : 'monochrome';
+        } elseif (preg_match('/architecture|interior|urban design|engineering|design studio|creative studio|photography|portfolio/', $combined) === 1) {
+            $paletteKey = str_contains($combined, 'warm') || str_contains($combined, 'earth') ? 'earthy_neutrals' : 'monochrome';
             $appearanceMode = str_contains($brief, 'dark') ? 'dark' : (str_contains($brief, 'light') ? 'light' : 'dark');
             $presetKey = str_contains($brief, 'editorial') ? 'contemporary_magazine' : 'geometric_modern';
             $rationale = 'High-contrast architectural palette paired with geometric display typography.';
-        } elseif (preg_match('/luxury|fashion|jewelry|boutique|atelier|spa|fine dining/', $category.' '.$brief) === 1) {
+        } elseif (preg_match('/law|legal|attorney|solicitor|accounting|tax|audit|finance|advisory|consulting/', $combined) === 1) {
+            $paletteKey = 'cool_winter';
+            $appearanceMode = str_contains($brief, 'dark') ? 'dark' : 'light';
+            $presetKey = str_contains($brief, 'modern') ? 'modern_sans' : 'editorial_serif';
+            $rationale = 'Authoritative, trustworthy sapphire palette paired with disciplined editorial typography.';
+        } elseif (preg_match('/clinic|dental|medical|doctor|physio|therapy|wellness|healthcare|veterinary/', $combined) === 1) {
+            $paletteKey = 'oceanic';
+            $appearanceMode = 'light';
+            $presetKey = 'modern_sans';
+            $rationale = 'Calm oceanic tones and high-legibility sans typography for patient clarity.';
+        } elseif (preg_match('/ceramics|pottery|florist|bookstore|bookshop|retail|goods|homeware|artisan|craft/', $combined) === 1) {
+            $paletteKey = preg_match('/florist|floral|botanical/', $combined) === 1 ? 'clear_spring' : 'earthy_neutrals';
+            $appearanceMode = str_contains($brief, 'dark') ? 'dark' : 'light';
+            $presetKey = str_contains($brief, 'script') ? 'readable_script' : 'vintage';
+            $rationale = 'Tactile craft palette and warm characterful typography tailored for independent retail.';
+        } elseif (preg_match('/luxury|fashion|jewelry|boutique|atelier|spa|fine dining/', $combined) === 1) {
             $paletteKey = str_contains($brief, 'jewel') ? 'jewel_tones' : 'minimal_luxury';
             $appearanceMode = str_contains($brief, 'light') ? 'light' : 'dark';
             $presetKey = 'elegant_luxury';
             $rationale = 'Refined luxury palette and serif pairing tailored for atelier presentation.';
-        } elseif (preg_match('/education|academy|school|course|training|coaching|florist/', $category.' '.$brief) === 1) {
+        } elseif (preg_match('/education|academy|school|course|training|coaching|workshop/', $combined) === 1) {
             $paletteKey = str_contains($brief, 'spring') ? 'clear_spring' : 'oceanic';
             $appearanceMode = 'light';
             $presetKey = str_contains($brief, 'script') ? 'readable_script' : 'rounded_friendly';
             $rationale = 'Approachable, high-legibility palette and friendly typography.';
+        } elseif (preg_match('/saas|software|tech|cloud|platform|ai|app|analytics/', $combined) === 1) {
+            $paletteKey = 'cool_winter';
+            $appearanceMode = str_contains($brief, 'dark') ? 'dark' : 'light';
+            $presetKey = 'geometric_modern';
+            $rationale = 'Crisp geometric typography and structured contrast built for technology offerings.';
         } elseif ($theme !== WebsiteThemeRegistry::THEME_MODERN_MINIMAL) {
             $fromTheme = $this->defaultFromTheme($theme);
             $paletteKey = $fromTheme['palette_key'];

@@ -65,7 +65,13 @@ class WebsitePayloadValidator
                 continue;
             }
 
-            $sections[] = $this->validateSectionPayload($rawSection, $sectionType, $context, (int) $index + 1);
+            $validatedSection = $this->validateSectionPayload($rawSection, $sectionType, $context, (int) $index + 1);
+
+            if ($this->isEmptyUnsupportedSectionShell($validatedSection)) {
+                continue;
+            }
+
+            $sections[] = $validatedSection;
         }
 
         if ($sections === []) {
@@ -548,5 +554,25 @@ class WebsitePayloadValidator
         $trimmed = trim($collapsed);
 
         return $trimmed !== '' ? Str::limit($trimmed, $maxLength, '') : null;
+    }
+
+    /**
+     * Prevent empty gallery, portfolio, or pricing section shells when verified media/items are absent.
+     *
+     * @param  array<string, mixed>  $section
+     */
+    private function isEmptyUnsupportedSectionShell(array $section): bool
+    {
+        $type = (string) ($section['section_type'] ?? '');
+        if (! in_array($type, [WebsiteSection::TYPE_GALLERY, WebsiteSection::TYPE_PORTFOLIO, WebsiteSection::TYPE_PRICING], true)) {
+            return false;
+        }
+
+        $data = is_array($section['content_data'] ?? null) ? $section['content_data'] : [];
+        $hasBody = filled($section['body_content'] ?? null);
+        $hasImages = ! empty($data['images']) || ! empty($data['image']);
+        $hasItems = ! empty($data['items']);
+
+        return ! $hasBody && ! $hasImages && ! $hasItems;
     }
 }

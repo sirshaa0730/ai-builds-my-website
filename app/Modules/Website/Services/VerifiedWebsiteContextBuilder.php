@@ -64,6 +64,11 @@ class VerifiedWebsiteContextBuilder
         $allowedWebsites = [];
         $allowedSocialLinks = [];
         $allowedPrices = [];
+        $verifiedOfferings = [];
+        $verifiedCategory = null;
+        $verifiedCategoryIsOwner = false;
+        $verifiedDescription = null;
+        $verifiedDescriptionIsOwner = false;
 
         if (filled($business->phone) && ! in_array('phone', $conflictedFields, true)) {
             $allowedPhones[] = $this->normalizer->normalize('phone', (string) $business->phone);
@@ -83,6 +88,7 @@ class VerifiedWebsiteContextBuilder
 
         foreach ($eligibleFacts as $fact) {
             $normalized = $this->normalizer->normalize($fact->field_name, $fact->extracted_value);
+            $isOwner = $fact->verification_status === BusinessFact::STATUS_OWNER_CONFIRMED;
 
             match ($fact->field_name) {
                 'phone' => $allowedPhones[] = $normalized,
@@ -92,9 +98,29 @@ class VerifiedWebsiteContextBuilder
                 'website' => $allowedWebsites[] = $normalized,
                 'social_link' => $allowedSocialLinks[] = $normalized,
                 'price' => $allowedPrices[$fact->item_key ?? '_general'][] = $normalized,
+                'product_service' => $verifiedOfferings[] = trim((string) $fact->extracted_value),
+                'category' => (function () use ($fact, $isOwner, &$verifiedCategory, &$verifiedCategoryIsOwner): void {
+                    if ($verifiedCategory === null || ($isOwner && ! $verifiedCategoryIsOwner)) {
+                        $verifiedCategory = trim((string) $fact->extracted_value);
+                        $verifiedCategoryIsOwner = $isOwner;
+                    }
+                })(),
+                'description' => (function () use ($fact, $isOwner, &$verifiedDescription, &$verifiedDescriptionIsOwner): void {
+                    if ($verifiedDescription === null || ($isOwner && ! $verifiedDescriptionIsOwner)) {
+                        $verifiedDescription = trim((string) $fact->extracted_value);
+                        $verifiedDescriptionIsOwner = $isOwner;
+                    }
+                })(),
                 default => null,
             };
         }
+
+        $effectiveCategory = in_array('category', $conflictedFields, true)
+            ? null
+            : (filled($business->category) ? trim((string) $business->category) : $verifiedCategory);
+        $effectiveDescription = in_array('description', $conflictedFields, true)
+            ? null
+            : (filled($business->description) ? trim((string) $business->description) : $verifiedDescription);
 
         // Only owner-approved public website media is eligible for website image slots
         $approvedImages = $business->websiteMedia()
@@ -129,8 +155,8 @@ class VerifiedWebsiteContextBuilder
             'business' => [
                 'id' => $business->id,
                 'name' => $business->name,
-                'category' => in_array('category', $conflictedFields, true) ? null : $business->category,
-                'description' => in_array('description', $conflictedFields, true) ? null : $business->description,
+                'category' => $effectiveCategory,
+                'description' => $effectiveDescription,
                 'city' => $business->city,
                 'state' => $business->state,
                 'country' => $business->country,
@@ -140,6 +166,7 @@ class VerifiedWebsiteContextBuilder
                 'website_url' => in_array('website', $conflictedFields, true) ? null : $business->website_url,
             ],
             'verified_facts' => $verifiedFactsList,
+            'verified_offerings' => array_values(array_unique(array_filter($verifiedOfferings))),
             'conflicted_fields' => array_values(array_unique($conflictedFields)),
             'missing_fields' => $missingFields,
             'gallery_images' => $approvedImages,

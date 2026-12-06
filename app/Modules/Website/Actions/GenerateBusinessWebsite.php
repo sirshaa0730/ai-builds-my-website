@@ -28,11 +28,16 @@ class GenerateBusinessWebsite
         ?string $designBrief = null,
     ): Website {
         $cleanBrief = $this->generator->sanitizeDesignBrief($designBrief);
-        $theme = $this->themeRegistry->resolveTheme($selectedTheme, $business->category, $cleanBrief);
-
         $context = $this->contextBuilder->build($business);
+        $effectiveCategory = trim(implode(' ', array_filter([
+            (string) ($context['business']['category'] ?? ''),
+            (string) ($context['business']['description'] ?? ''),
+            implode(' ', is_array($context['verified_offerings'] ?? null) ? $context['verified_offerings'] : []),
+        ]))) ?: $business->category;
+
+        $theme = $this->themeRegistry->resolveTheme($selectedTheme, $effectiveCategory, $cleanBrief);
         $payload = $this->generator->generateWebsite($business, $context, $theme, $cleanBrief);
-        $recommendedIdentity = $this->visualIdentityResolver->recommendForBusiness($business, $theme, $cleanBrief);
+        $recommendedIdentity = $this->visualIdentityResolver->recommendForBusiness($business, $theme, $cleanBrief, $context);
 
         return DB::transaction(function () use ($business, $payload, $context, $cleanBrief, $recommendedIdentity): Website {
             $website = $business->website()->first() ?? new Website;

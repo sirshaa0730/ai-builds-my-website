@@ -47,13 +47,18 @@ class WebsitePreviewController extends Controller
         $this->authorizeBusinessAccess($request, $business);
 
         $website = $business->website()->with('sections')->first();
-        $recommendedTheme = $themeRegistry->recommendForCategory($business->category);
+        $context = $contextBuilder->build($business);
+        $effectiveCategory = trim(implode(' ', array_filter([
+            (string) ($context['business']['category'] ?? ''),
+            (string) ($context['business']['description'] ?? ''),
+            implode(' ', is_array($context['verified_offerings'] ?? null) ? $context['verified_offerings'] : []),
+        ]))) ?: $business->category;
+        $recommendedTheme = $themeRegistry->recommendForCategory($effectiveCategory);
         $activeThemeKey = $website?->theme ?? $recommendedTheme;
         $themeTokens = $themeRegistry->get($activeThemeKey);
-        $context = $contextBuilder->build($business);
         $visualIdentity = $website !== null
             ? $visualIdentityResolver->resolveForWebsite($website)
-            : $visualIdentityResolver->resolveRenderData($visualIdentityResolver->recommendForBusiness($business, $activeThemeKey));
+            : $visualIdentityResolver->resolveRenderData($visualIdentityResolver->recommendForBusiness($business, $activeThemeKey, null, $context));
 
         $visibleSections = $website
             ? $website->sections->where('is_visible', true)->values()

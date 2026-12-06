@@ -53,7 +53,7 @@ class PublishWebsite
         // Factual integrity gate runs BEFORE any state mutation so failed publications leave previous state untouched.
         $this->factualGate->validate($website, $business);
 
-        $snapshot = $this->snapshotBuilder->build($website, $business);
+        $snapshot = $this->snapshotBuilder->build($website, $business, $targetSlug);
 
         return DB::transaction(function () use ($website, $targetSlug, $snapshot): Website {
             $lockedWebsite = Website::query()->lockForUpdate()->findOrFail($website->id);
