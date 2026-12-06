@@ -148,4 +148,15 @@ class Business extends Model
     {
         return $this->hasMany(ResearchRun::class)->latest('id');
     }
+
+    /**
+     * Format a clean human-readable location string without dangling separators.
+     */
+    public function locationLabel(): string
+    {
+        return collect([$this->city, $this->state, $this->country])
+            ->map(fn ($part): string => trim((string) $part))
+            ->filter(fn (string $part): bool => $part !== '')
+            ->implode(', ');
+    }
 }

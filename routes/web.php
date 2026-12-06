@@ -11,7 +11,16 @@ use App\Modules\Website\Http\Controllers\WebsiteMediaController;
 use App\Modules\Website\Http\Controllers\WebsitePreviewController;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'home')->name('home');
+Route::get('/', [BusinessController::class, 'welcome'])->name('home');
+
+Route::post('/start', [BusinessController::class, 'start'])
+    ->name('welcome.start');
+
+Route::get('/projects', [BusinessController::class, 'projects'])
+    ->name('projects.index');
+
+Route::get('/businesses', fn () => redirect()->route('projects.index'))
+    ->name('businesses.index');
 
 Route::get('/sites/{slug}', [PublicWebsiteController::class, 'show'])
     ->name('sites.show');

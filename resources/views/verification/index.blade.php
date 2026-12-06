@@ -13,7 +13,7 @@
                     {{ $business->name }}
                 </h1>
                 <p class="mt-1.5 text-sm text-slate-400">
-                    {{ $business->city }}, {{ $business->country }}
+                    {{ $business->locationLabel() }}
                     <span class="mx-2 text-slate-600">&middot;</span>
                     AI-extracted and source-supported facts are <strong class="text-slate-200">not</strong> owner-confirmed until you review them.
                 </p>

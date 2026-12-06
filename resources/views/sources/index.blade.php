@@ -13,7 +13,7 @@
                     {{ $business->name }}
                 </h1>
                 <p class="mt-1.5 text-sm text-slate-400">
-                    {{ $business->city }}, {{ $business->country }}
+                    {{ $business->locationLabel() }}
                     <span class="mx-2 text-slate-600">&middot;</span>
                     Slug: <span class="font-mono text-slate-300">{{ $business->slug }}</span>
                 </p>
@@ -80,7 +80,7 @@
                         @endif
                     </div>
                     <p class="mt-1 text-xs text-slate-400">
-                        Searches free public sources using <strong class="text-slate-200">{{ $business->name }}</strong> ({{ $business->city ?: 'any city' }}, {{ $business->country }}) to discover your website, address, hours, and listings. Discovered results enter <strong class="text-slate-200">unverified</strong> for your review.
+                        Searches free public sources using <strong class="text-slate-200">{{ $business->name }}</strong> ({{ $business->locationLabel() ?: 'any city' }}) to discover your website, address, hours, and listings. Discovered results enter <strong class="text-slate-200">unverified</strong> for your review.
                     </p>
                 </div>
 
