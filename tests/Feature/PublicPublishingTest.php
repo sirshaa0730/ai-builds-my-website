@@ -573,3 +573,107 @@ test('21. publishing updates replaces the previous snapshot only after successfu
         ->assertSee('PUBLISHED_HEADING_V2')
         ->assertDontSee('Fresh Coffee in Austin');
 });
+
+test('22. overlapping confirmed facts mask shorter rejected variants while still blocking standalone rejected and unsupported values', function () {
+    $business = makePublishableBusiness([
+        'name' => 'Tartine Bakery',
+        'category' => 'Bakery',
+        'city' => 'San Francisco',
+        'state' => 'CA',
+        'country' => 'United States',
+        'address' => '600 Guerrero St',
+    ]);
+
+    $confirmedName = new BusinessFact;
+    $confirmedName->business_id = $business->id;
+    $confirmedName->field_name = 'name';
+    $confirmedName->extracted_value = 'Tartine Bakery';
+    $confirmedName->normalized_value = 'tartine bakery';
+    $confirmedName->verification_status = BusinessFact::STATUS_OWNER_CONFIRMED;
+    $confirmedName->save();
+
+    $rejectedShortName = new BusinessFact;
+    $rejectedShortName->business_id = $business->id;
+    $rejectedShortName->field_name = 'name';
+    $rejectedShortName->extracted_value = 'Tartine';
+    $rejectedShortName->normalized_value = 'tartine';
+    $rejectedShortName->verification_status = BusinessFact::STATUS_REJECTED;
+    $rejectedShortName->save();
+
+    $confirmedPastry = new BusinessFact;
+    $confirmedPastry->business_id = $business->id;
+    $confirmedPastry->field_name = 'product_service';
+    $confirmedPastry->extracted_value = 'rustic, elegant pastries';
+    $confirmedPastry->normalized_value = 'rustic, elegant pastries';
+    $confirmedPastry->verification_status = BusinessFact::STATUS_OWNER_CONFIRMED;
+    $confirmedPastry->save();
+
+    $rejectedPastry = new BusinessFact;
+    $rejectedPastry->business_id = $business->id;
+    $rejectedPastry->field_name = 'product_service';
+    $rejectedPastry->extracted_value = 'pastries';
+    $rejectedPastry->normalized_value = 'pastries';
+    $rejectedPastry->verification_status = BusinessFact::STATUS_REJECTED;
+    $rejectedPastry->save();
+
+    $confirmedState = new BusinessFact;
+    $confirmedState->business_id = $business->id;
+    $confirmedState->field_name = 'state';
+    $confirmedState->extracted_value = 'CA';
+    $confirmedState->normalized_value = 'ca';
+    $confirmedState->verification_status = BusinessFact::STATUS_OWNER_CONFIRMED;
+    $confirmedState->save();
+
+    $rejectedState = new BusinessFact;
+    $rejectedState->business_id = $business->id;
+    $rejectedState->field_name = 'state';
+    $rejectedState->extracted_value = 'California';
+    $rejectedState->normalized_value = 'california';
+    $rejectedState->verification_status = BusinessFact::STATUS_REJECTED;
+    $rejectedState->save();
+
+    $rejectedStandalone = new BusinessFact;
+    $rejectedStandalone->business_id = $business->id;
+    $rejectedStandalone->field_name = 'business_hours';
+    $rejectedStandalone->extracted_value = 'Open 24 Hours Daily';
+    $rejectedStandalone->normalized_value = 'open 24 hours daily';
+    $rejectedStandalone->verification_status = BusinessFact::STATUS_REJECTED;
+    $rejectedStandalone->save();
+
+    $website = makeDraftWebsiteWithSections($business, [
+        'title' => 'Tartine Bakery',
+        'slug' => 'tartine-regression-test',
+    ], [
+        [
+            'section_type' => WebsiteSection::TYPE_HERO,
+            'heading' => 'Tartine Bakery',
+            'subheading' => 'San Francisco, CA',
+            'body_content' => 'Artisanal bread and rustic, elegant pastries in San Francisco, CA.',
+            'display_order' => 1,
+            'is_visible' => true,
+        ],
+    ]);
+
+    // 1. Confirmed "Tartine Bakery", "rustic, elegant pastries", and "CA" publish cleanly despite shorter rejected variants
+    $this->post(route('businesses.website.publish', $business))
+        ->assertRedirect(route('businesses.website.preview', $business))
+        ->assertSessionHasNoErrors();
+
+    expect($website->fresh()->status)->toBe(Website::STATUS_PUBLISHED);
+
+    // 2. Standalone rejected state "California" remains blocked when present on section
+    $hero = $website->sections()->where('section_type', WebsiteSection::TYPE_HERO)->firstOrFail();
+    $hero->subheading = 'San Francisco, California';
+    $hero->save();
+
+    $this->post(route('businesses.website.publish', $business))
+        ->assertSessionHasErrors('publish');
+
+    // 3. Standalone rejected phrase "Open 24 Hours Daily" remains blocked
+    $hero->subheading = 'San Francisco, CA';
+    $hero->body_content = 'Artisanal bread. Open 24 Hours Daily.';
+    $hero->save();
+
+    $this->post(route('businesses.website.publish', $business))
+        ->assertSessionHasErrors('publish');
+});

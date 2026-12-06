@@ -73,9 +73,10 @@ class PublishFactualIntegrityGate
             fn (BusinessFact $fact): bool => $fact->verification_status === BusinessFact::STATUS_AI_EXTRACTED
                 && in_array($fact->field_name, self::UNVERIFIED_AI_SENSITIVE_FIELDS, true),
         );
+        $verifiedMaskValues = $this->collectVerifiedMaskValues($allFacts, $rejectedFacts, $context);
 
         foreach ($visibleSections as $section) {
-            $this->validateSection($section, $context, $rejectedFacts, $unverifiedAiFacts, $reasons);
+            $this->validateSection($section, $context, $rejectedFacts, $unverifiedAiFacts, $verifiedMaskValues, $reasons);
         }
 
         if ($reasons !== []) {
@@ -92,6 +93,7 @@ class PublishFactualIntegrityGate
      * @param  array<string, mixed>  $context
      * @param  Collection<int, BusinessFact>  $rejectedFacts
      * @param  Collection<int, BusinessFact>  $unverifiedAiFacts
+     * @param  list<string>  $verifiedMaskValues
      * @param  list<string>  $reasons
      */
     private function validateSection(
@@ -99,6 +101,7 @@ class PublishFactualIntegrityGate
         array $context,
         $rejectedFacts,
         $unverifiedAiFacts,
+        array $verifiedMaskValues,
         array &$reasons,
     ): void {
         $label = $section->typeLabel();
@@ -184,6 +187,7 @@ class PublishFactualIntegrityGate
             $context,
             $rejectedFacts,
             $unverifiedAiFacts,
+            $verifiedMaskValues,
             $reasons,
         );
     }
@@ -231,6 +235,7 @@ class PublishFactualIntegrityGate
      * @param  array<string, mixed>  $context
      * @param  Collection<int, BusinessFact>  $rejectedFacts
      * @param  Collection<int, BusinessFact>  $unverifiedAiFacts
+     * @param  list<string>  $verifiedMaskValues
      * @param  list<string>  $reasons
      */
     private function validateAgainstRejectedAndUnverifiedFacts(
@@ -240,13 +245,17 @@ class PublishFactualIntegrityGate
         array $context,
         $rejectedFacts,
         $unverifiedAiFacts,
+        array $verifiedMaskValues,
         array &$reasons,
     ): void {
         $searchable = strtolower($combinedText.' '.json_encode($data, JSON_UNESCAPED_SLASHES));
+        $maskedForRejected = $verifiedMaskValues !== []
+            ? str_replace($verifiedMaskValues, ' ', $searchable)
+            : $searchable;
 
         foreach ($rejectedFacts as $rejected) {
             $needle = strtolower(trim((string) $rejected->extracted_value));
-            if (strlen($needle) >= 4 && str_contains($searchable, $needle)) {
+            if (strlen($needle) >= 4 && str_contains($maskedForRejected, $needle)) {
                 $reasons[] = "Section \"{$label}\" references a rejected {$rejected->fieldLabel()} value.";
             }
         }
@@ -298,5 +307,55 @@ class PublishFactualIntegrityGate
         $normalized = $this->normalizer->normalize($fieldName, $candidate);
 
         return in_array($normalized, $allowedNormalized, true);
+    }
+
+    /**
+     * Collect exact active verified values (owner_confirmed / source_supported facts and non-rejected
+     * verified business profile fields), sorted longest-first, so substring overlap inside verified
+     * strings does not trigger false positives against rejected shorter variants.
+     *
+     * @param  Collection<int, BusinessFact>  $allFacts
+     * @param  Collection<int, BusinessFact>  $rejectedFacts
+     * @param  array<string, mixed>  $context
+     * @return list<string>
+     */
+    private function collectVerifiedMaskValues($allFacts, $rejectedFacts, array $context): array
+    {
+        $rejectedSet = $rejectedFacts
+            ->map(fn (BusinessFact $fact): string => strtolower(trim((string) $fact->extracted_value)))
+            ->filter(fn (string $val): bool => $val !== '')
+            ->values()
+            ->all();
+
+        $values = [];
+
+        foreach ($allFacts as $fact) {
+            if (! in_array($fact->verification_status, [BusinessFact::STATUS_OWNER_CONFIRMED, BusinessFact::STATUS_SOURCE_SUPPORTED], true)) {
+                continue;
+            }
+
+            $val = strtolower(trim((string) $fact->extracted_value));
+            if (strlen($val) >= 4) {
+                $values[] = $val;
+            }
+        }
+
+        $profile = is_array($context['business'] ?? null) ? $context['business'] : [];
+        foreach (['name', 'category', 'city', 'state', 'country', 'address', 'website_url'] as $field) {
+            $raw = $profile[$field] ?? null;
+            if (! is_string($raw)) {
+                continue;
+            }
+
+            $val = strtolower(trim($raw));
+            if (strlen($val) >= 4 && ! in_array($val, $rejectedSet, true)) {
+                $values[] = $val;
+            }
+        }
+
+        $unique = array_values(array_unique($values));
+        usort($unique, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        return $unique;
     }
 }
