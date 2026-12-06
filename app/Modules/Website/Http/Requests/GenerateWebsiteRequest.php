@@ -20,6 +20,7 @@ class GenerateWebsiteRequest extends FormRequest
     {
         return [
             'theme' => ['nullable', 'string', Rule::in($themeRegistry->keys())],
+            'design_brief' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

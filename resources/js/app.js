@@ -75,4 +75,18 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+
+    const navToggles = document.querySelectorAll('[data-nav-toggle]');
+    navToggles.forEach((toggle) => {
+        toggle.addEventListener('click', () => {
+            const targetId = toggle.getAttribute('data-nav-toggle');
+            const menu = targetId ? document.getElementById(targetId) : null;
+            if (!menu) {
+                return;
+            }
+
+            const isHidden = menu.classList.toggle('hidden');
+            toggle.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+        });
+    });
 });

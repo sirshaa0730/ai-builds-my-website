@@ -14,6 +14,8 @@ use App\Modules\Website\Http\Requests\GenerateWebsiteRequest;
 use App\Modules\Website\Http\Requests\RegenerateSectionRequest;
 use App\Modules\Website\Http\Requests\UpdateSectionRequest;
 use App\Modules\Website\Models\WebsiteSection;
+use App\Modules\Website\Services\NavigationBuilder;
+use App\Modules\Website\Services\SectionLayoutRegistry;
 use App\Modules\Website\Services\VerifiedWebsiteContextBuilder;
 use App\Modules\Website\Services\WebsitePayloadValidator;
 use App\Modules\Website\Services\WebsiteThemeRegistry;
@@ -29,6 +31,8 @@ class WebsitePreviewController extends Controller
         Request $request,
         Business $business,
         WebsiteThemeRegistry $themeRegistry,
+        SectionLayoutRegistry $layoutRegistry,
+        NavigationBuilder $navigationBuilder,
         VerifiedWebsiteContextBuilder $contextBuilder,
         WebsitePayloadValidator $payloadValidator,
     ): View {
@@ -44,6 +48,20 @@ class WebsitePreviewController extends Controller
             ? $website->sections->where('is_visible', true)->values()
             : collect();
 
+        $navigation = $website
+            ? ($website->navigation_config ?: $navigationBuilder->build($website, $visibleSections))
+            : ['brand_label' => $business->name, 'items' => [], 'cta' => null];
+
+        $imageSources = $business->sources()
+            ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
+            ->orderByDesc('id')
+            ->get();
+
+        $approvedMediaList = $business->websiteMedia()
+            ->where('is_approved', true)
+            ->orderByDesc('id')
+            ->get();
+
         return view('website.preview', [
             'business' => $business,
             'website' => $website,
@@ -53,6 +71,12 @@ class WebsitePreviewController extends Controller
             'activeThemeKey' => $activeThemeKey,
             'recommendedTheme' => $recommendedTheme,
             'themeTokens' => $themeTokens,
+            'layoutRegistry' => $layoutRegistry,
+            'navigation' => $navigation,
+            'imageSources' => $imageSources,
+            'approvedMediaBySource' => $approvedMediaList->keyBy('business_source_id'),
+            'approvedMediaList' => $approvedMediaList,
+            'designBrief' => $website?->design_brief,
             'context' => $context,
             'payloadValidator' => $payloadValidator,
         ]);
@@ -66,7 +90,11 @@ class WebsitePreviewController extends Controller
         $this->authorizeBusinessAccess($request, $business);
 
         try {
-            $website = $generateWebsite->execute($business, $request->validated('theme'));
+            $website = $generateWebsite->execute(
+                $business,
+                $request->validated('theme'),
+                $request->validated('design_brief'),
+            );
         } catch (MissingGeminiConfigurationException|MalformedAiResponseException $exception) {
             return redirect()
                 ->route('businesses.website.preview', $business)

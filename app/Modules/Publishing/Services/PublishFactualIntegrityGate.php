@@ -9,6 +9,7 @@ use App\Modules\Verification\Services\FactNormalizer;
 use App\Modules\Website\Models\Website;
 use App\Modules\Website\Models\WebsiteSection;
 use App\Modules\Website\Services\VerifiedWebsiteContextBuilder;
+use App\Modules\Website\Services\WebsitePayloadValidator;
 use Illuminate\Support\Collection;
 
 class PublishFactualIntegrityGate
@@ -35,6 +36,7 @@ class PublishFactualIntegrityGate
     public function __construct(
         private readonly VerifiedWebsiteContextBuilder $contextBuilder,
         private readonly FactNormalizer $normalizer,
+        private readonly WebsitePayloadValidator $payloadValidator,
     ) {}
 
     /**
@@ -126,6 +128,11 @@ class PublishFactualIntegrityGate
 
         if (! empty($data['website']) && ! $this->matchesAllowed('website', (string) $data['website'], $context['allowed_websites'] ?? [])) {
             $reasons[] = "Section \"{$label}\" references an unverified website URL.";
+        }
+
+        $rawCtaUrl = $data['cta_url'] ?? ($data['cta_link'] ?? null);
+        if (is_string($rawCtaUrl) && trim($rawCtaUrl) !== '' && $this->payloadValidator->sanitizeCtaUrl($rawCtaUrl, $context) === null) {
+            $reasons[] = "Section \"{$label}\" contains an unsafe or unverified CTA link.";
         }
 
         if (! empty($data['social_links']) && is_array($data['social_links'])) {

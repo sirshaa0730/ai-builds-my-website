@@ -9,14 +9,16 @@
         <title>{{ $website->title }}</title>
 
         @fonts
-        @vite(['resources/css/app.css'])
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="min-h-full {{ $themeTokens['page_bg'] }}">
-        <main>
+        <main class="@container">
             @include('website.partials.renderer', [
                 'website' => $website,
                 'visibleSections' => $visibleSections,
                 'themeTokens' => $themeTokens,
+                'layoutRegistry' => $layoutRegistry,
+                'navigation' => $navigation,
                 'payloadValidator' => $payloadValidator,
                 'isPublicView' => true,
             ])

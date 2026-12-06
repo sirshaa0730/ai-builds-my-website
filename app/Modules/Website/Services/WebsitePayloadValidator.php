@@ -9,11 +9,6 @@ use Illuminate\Support\Str;
 
 class WebsitePayloadValidator
 {
-    /**
-     * Keys representing claims that must never be fabricated by AI.
-     *
-     * @var list<string>
-     */
     private const array FORBIDDEN_FABRICATED_KEYS = [
         'awards',
         'certifications',
@@ -26,17 +21,18 @@ class WebsitePayloadValidator
     public function __construct(
         private readonly FactNormalizer $normalizer,
         private readonly WebsiteThemeRegistry $themeRegistry,
+        private readonly SectionLayoutRegistry $layoutRegistry,
     ) {}
 
     /**
-     * Validate and sanitize an AI-generated full website JSON payload.
-     *
      * @param  array<string, mixed>  $context
      * @return array{
      *     title: string,
      *     theme: string,
      *     sections: list<array{
      *         section_type: string,
+     *         layout_variant: string,
+     *         style_config: array<string, mixed>,
      *         heading: ?string,
      *         subheading: ?string,
      *         body_content: ?string,
@@ -84,11 +80,11 @@ class WebsitePayloadValidator
     }
 
     /**
-     * Validate and sanitize a single section JSON payload against verified factual guardrails.
-     *
      * @param  array<string, mixed>  $context
      * @return array{
      *     section_type: string,
+     *     layout_variant: string,
+     *     style_config: array<string, mixed>,
      *     heading: ?string,
      *     subheading: ?string,
      *     body_content: ?string,
@@ -111,6 +107,13 @@ class WebsitePayloadValidator
             throw new MalformedAiResponseException("AI section response mismatched expected type '{$expectedSectionType}'.");
         }
 
+        $layoutVariant = $this->layoutRegistry->resolveVariant(
+            $expectedSectionType,
+            $rawSection['layout_variant'] ?? null,
+        );
+
+        $styleConfig = $this->layoutRegistry->sanitizeStyleConfig($rawSection['style_config'] ?? null);
+
         $heading = $this->sanitizePlainText($rawSection['heading'] ?? null, 255);
         $subheading = $this->sanitizePlainText($rawSection['subheading'] ?? null, 500);
         $bodyContent = $this->sanitizePlainText($rawSection['body_content'] ?? null, 4000);
@@ -120,6 +123,8 @@ class WebsitePayloadValidator
 
         return [
             'section_type' => $expectedSectionType,
+            'layout_variant' => $layoutVariant,
+            'style_config' => $styleConfig,
             'heading' => $heading,
             'subheading' => $subheading,
             'body_content' => $bodyContent,
@@ -143,7 +148,11 @@ class WebsitePayloadValidator
             return false;
         }
 
-        if (str_starts_with($trimmed, '/businesses/') && preg_match('#^/businesses/\d+/website/media/\d+$#', $trimmed) === 1) {
+        if (preg_match('#^/businesses/\d+/website/(?:approved-)?media/\d+$#', $trimmed) === 1) {
+            return true;
+        }
+
+        if (preg_match('#^/sites/[a-z0-9\-]+/media/\d+$#', $trimmed) === 1) {
             return true;
         }
 
@@ -157,9 +166,83 @@ class WebsitePayloadValidator
         return in_array($scheme, ['http', 'https'], true) && filled($parts['host'] ?? null);
     }
 
+    public function isSafeHttpUrl(mixed $url): bool
+    {
+        if (! is_string($url) || trim($url) === '') {
+            return false;
+        }
+
+        $parts = parse_url(trim($url));
+        if (! is_array($parts)) {
+            return false;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+
+        return in_array($scheme, ['http', 'https'], true) && filled($parts['host'] ?? null);
+    }
+
     /**
-     * Enforce the Golden Rule: strip any unverified or conflicting factual claims from structured data.
+     * Validate and normalize a CTA URL against safe anchors, verified websites/socials, or verified contact links.
      *
+     * @param  array<string, mixed>  $context
+     */
+    public function sanitizeCtaUrl(mixed $rawUrl, array $context): ?string
+    {
+        if (! is_string($rawUrl) || trim($rawUrl) === '') {
+            return null;
+        }
+
+        $trimmed = trim($rawUrl);
+
+        if (preg_match('/^(?:javascript|data|vbscript):/i', $trimmed) === 1) {
+            return null;
+        }
+
+        // Safe internal section anchor
+        if (preg_match('/^#[a-z0-9\-]+$/i', $trimmed) === 1) {
+            return strtolower($trimmed);
+        }
+
+        // Verified mailto: link
+        if (str_starts_with(strtolower($trimmed), 'mailto:')) {
+            $email = substr($trimmed, 7);
+            if ($this->isAllowedValue('email', $email, $context['allowed_emails'] ?? [])) {
+                return 'mailto:'.trim($email);
+            }
+
+            return null;
+        }
+
+        // Verified tel: link
+        if (str_starts_with(strtolower($trimmed), 'tel:')) {
+            $phone = substr($trimmed, 4);
+            if ($this->isAllowedValue('phone', $phone, $context['allowed_phones'] ?? [])) {
+                return 'tel:'.preg_replace('/[^\d+]/', '', $phone);
+            }
+
+            return null;
+        }
+
+        $parts = parse_url($trimmed);
+        if (! is_array($parts) || ! isset($parts['scheme'], $parts['host'])) {
+            return null;
+        }
+
+        $scheme = strtolower((string) $parts['scheme']);
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        if ($this->isAllowedValue('website', $trimmed, $context['allowed_websites'] ?? [])
+            || $this->isAllowedValue('social_link', $trimmed, $context['allowed_social_links'] ?? [])) {
+            return $trimmed;
+        }
+
+        return null;
+    }
+
+    /**
      * @param  array<string, mixed>  $rawData
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
@@ -168,8 +251,23 @@ class WebsitePayloadValidator
     {
         $sanitized = [];
 
+        // Normalize CTA label/text and url/link (Bug D fix)
+        $rawCtaLabel = $rawData['cta_label'] ?? ($rawData['cta_text'] ?? null);
+        $cleanCtaLabel = $this->sanitizePlainText($rawCtaLabel, 80);
+        $rawCtaUrl = $rawData['cta_url'] ?? ($rawData['cta_link'] ?? null);
+        $cleanCtaUrl = $this->sanitizeCtaUrl($rawCtaUrl, $context);
+
+        if ($cleanCtaLabel !== null) {
+            $sanitized['cta_label'] = $cleanCtaLabel;
+            $sanitized['cta_url'] = $cleanCtaUrl ?? '#section-contact';
+        }
+
         foreach ($rawData as $key => $value) {
             if (! is_string($key) || in_array(strtolower($key), self::FORBIDDEN_FABRICATED_KEYS, true)) {
+                continue;
+            }
+
+            if (in_array($key, ['cta_label', 'cta_text', 'cta_url', 'cta_link', 'theme'], true)) {
                 continue;
             }
 
@@ -250,8 +348,23 @@ class WebsitePayloadValidator
                 continue;
             }
 
+            if ($key === 'faqs' && is_array($value)) {
+                $sanitized['faqs'] = $this->sanitizeFaqs($value);
+
+                continue;
+            }
+
             if ($key === 'images' && is_array($value)) {
                 $sanitized['images'] = $this->sanitizeImages($value, $context);
+
+                continue;
+            }
+
+            if ($key === 'image' && is_array($value)) {
+                $single = $this->sanitizeImages([$value], $context);
+                if ($single !== []) {
+                    $sanitized['image'] = $single[0];
+                }
 
                 continue;
             }
@@ -264,12 +377,19 @@ class WebsitePayloadValidator
             }
         }
 
-        // Attach verified gallery photos safely if gallery section requested without images
-        if ($sectionType === WebsiteSection::TYPE_GALLERY && empty($sanitized['images']) && ! empty($context['gallery_images'])) {
+        // Attach approved website media to gallery/portfolio or split hero/about if available and missing
+        if (in_array($sectionType, [WebsiteSection::TYPE_GALLERY, WebsiteSection::TYPE_PORTFOLIO], true)
+            && empty($sanitized['images'])
+            && ! empty($context['gallery_images'])) {
             $sanitized['images'] = $context['gallery_images'];
         }
 
-        // Surface explicit clarification note when conflicted or missing fields exist on contact/location/pricing
+        if (in_array($sectionType, [WebsiteSection::TYPE_HERO, WebsiteSection::TYPE_ABOUT], true)
+            && empty($sanitized['image'])
+            && ! empty($context['gallery_images'])) {
+            $sanitized['image'] = $context['gallery_images'][0];
+        }
+
         $conflictedFields = $context['conflicted_fields'] ?? [];
         if (in_array($sectionType, [WebsiteSection::TYPE_CONTACT, WebsiteSection::TYPE_LOCATION, WebsiteSection::TYPE_BUSINESS_INFO, WebsiteSection::TYPE_PRICING], true) && $conflictedFields !== []) {
             $sanitized['verification_notice'] = 'Some details are awaiting conflict resolution in Verification Dashboard.';
@@ -281,7 +401,7 @@ class WebsitePayloadValidator
     /**
      * @param  array<int|string, mixed>  $items
      * @param  array<string, mixed>  $context
-     * @return list<array<string, string>>
+     * @return list<array<string, mixed>>
      */
     private function sanitizeItems(array $items, array $context): array
     {
@@ -305,6 +425,11 @@ class WebsitePayloadValidator
                 $entry['description'] = $description;
             }
 
+            $badge = $this->sanitizePlainText($item['badge'] ?? ($item['step'] ?? null), 60);
+            if ($badge !== null) {
+                $entry['badge'] = $badge;
+            }
+
             $rawPrice = $this->sanitizePlainText($item['price'] ?? null, 100);
             if ($rawPrice !== null) {
                 $normalizedPrice = $this->normalizer->normalize('price', $rawPrice);
@@ -318,6 +443,13 @@ class WebsitePayloadValidator
                 }
             }
 
+            if (isset($item['image']) && is_array($item['image'])) {
+                $imgs = $this->sanitizeImages([$item['image']], $context);
+                if ($imgs !== []) {
+                    $entry['image'] = $imgs[0];
+                }
+            }
+
             $cleanItems[] = $entry;
         }
 
@@ -325,13 +457,40 @@ class WebsitePayloadValidator
     }
 
     /**
+     * @param  array<int|string, mixed>  $faqs
+     * @return list<array{question: string, answer: string}>
+     */
+    private function sanitizeFaqs(array $faqs): array
+    {
+        $clean = [];
+
+        foreach ($faqs as $faq) {
+            if (! is_array($faq)) {
+                continue;
+            }
+
+            $question = $this->sanitizePlainText($faq['question'] ?? null, 300);
+            $answer = $this->sanitizePlainText($faq['answer'] ?? null, 1000);
+
+            if ($question !== null && $answer !== null) {
+                $clean[] = [
+                    'question' => $question,
+                    'answer' => $answer,
+                ];
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
      * @param  array<int|string, mixed>  $images
      * @param  array<string, mixed>  $context
-     * @return list<array{url: string, alt: string}>
+     * @return list<array{url: string, alt: string, media_id?: int}>
      */
     private function sanitizeImages(array $images, array $context): array
     {
-        $validGalleryUrls = collect($context['gallery_images'] ?? [])->pluck('url')->all();
+        $approvedByUrl = collect($context['gallery_images'] ?? [])->keyBy('url');
         $clean = [];
 
         foreach ($images as $image) {
@@ -344,15 +503,20 @@ class WebsitePayloadValidator
                 continue;
             }
 
-            // Only allow verified gallery media routes or safe external URLs explicitly from context
-            if (str_starts_with((string) $url, '/businesses/') && ! in_array($url, $validGalleryUrls, true)) {
+            if (str_starts_with((string) $url, '/businesses/') && ! $approvedByUrl->has($url)) {
                 continue;
             }
 
-            $clean[] = [
+            $entry = [
                 'url' => (string) $url,
-                'alt' => $this->sanitizePlainText($image['alt'] ?? 'Business photo', 200) ?? 'Business photo',
+                'alt' => $this->sanitizePlainText($image['alt'] ?? 'Business image', 200) ?? 'Business image',
             ];
+
+            if ($approvedByUrl->has($url) && isset($approvedByUrl->get($url)['media_id'])) {
+                $entry['media_id'] = (int) $approvedByUrl->get($url)['media_id'];
+            }
+
+            $clean[] = $entry;
         }
 
         return $clean;
@@ -378,7 +542,6 @@ class WebsitePayloadValidator
             return null;
         }
 
-        // Strip HTML tags and neutralize any Blade/PHP syntax
         $stripped = strip_tags($value);
         $neutralized = str_replace(['<?php', '<?=', '<?', '?>', '{{', '}}', '{!!', '!!}', '@php', '@endphp'], '', $stripped);
         $collapsed = preg_replace('/\s+/u', ' ', $neutralized) ?? $neutralized;

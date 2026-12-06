@@ -27,11 +27,12 @@ Before any `publish` or `republish` succeeds, `PublishFactualIntegrityGate` vali
 
 ## 4. Publication Snapshot & Version Safety
 
-- `websites.published_snapshot` stores a frozen JSON snapshot of the website title, theme, safe public business metadata (`name`, `category`, `city`, `state`, `country`), ordered visible sections, `version`, `published_at`, and `content_hash`.
-- Editing, reordering, hiding, or regenerating draft `website_sections` modifies **only** the draft rows and never silently alters the live `published_snapshot`.
+- `websites.published_snapshot` stores a frozen JSON snapshot of the website title, theme, safe public business metadata (`name`, `category`, `city`, `state`, `country`), `navigation`, ordered visible sections (`section_type`, `layout_variant`, `style_config`, sanitized `content_data`), `version`, `published_at`, and `content_hash`.
+- Editing, reordering, hiding, changing `layout_variant`/`style_config`, or regenerating draft `website_sections` modifies **only** the draft rows and never silently alters the live `published_snapshot`.
 - The owner must explicitly trigger **Republish Updates** to validate the updated draft and increment `published_version`.
 - Repeat publish calls with an unchanged slug and `content_hash` are idempotent.
 - Internal IDs (`business_id`, `user_id`, `source_id`, `fact_id`), private `storage_path`s, `/businesses/*/website/media/*` private routes, `fact_evidences`, and `owner_resolution_note`s are excluded from `published_snapshot` and never rendered publicly.
+- **Controlled Public Media (`website_media`)**: When owners explicitly approve an uploaded image (`jpg`/`png`/`webp`), a clean copy is stored on the `public` disk and served privately in preview at `/businesses/{business}/website/approved-media/{media}`. At publish time, `PublishSnapshotBuilder` rewrites approved URLs into `/sites/{slug}/media/{media}` (`PublicMediaController`), which enforces `status === 'published'` and `is_approved === true`. Unpublishing immediately returns HTTP `404` for `/sites/{slug}/media/{media}` while leaving original private `BusinessSource` files intact. Private PDFs cannot be approved for public media.
 
 ## 5. Unpublishing Behavior
 
@@ -76,5 +77,5 @@ Restart the Laravel / PHP server (`php artisan serve` or Herd/PHP-FPM) after edi
 
 ## 8. Known Limitations
 
-- Custom domains, external DNS automation, SSL provisioning, payments, subscriptions, and public traffic analytics are outside Milestone 5 scope.
-- Private image uploads stored on the `local` disk (`storage/app/private`) are rendered in the authenticated owner preview only and omitted from unauthenticated public snapshots to prevent exposing private storage/source references.
+- Custom domains, external DNS automation, SSL provisioning, payments, subscriptions, and public traffic analytics remain outside current milestone scope.
+- Private non-approved uploads on the `local` disk (`storage/app/private`, including all PDFs) are never exposed on unauthenticated public routes; only owner-approved image copies in `website_media` appear on `/sites/{slug}` via `/sites/{slug}/media/{media}`.

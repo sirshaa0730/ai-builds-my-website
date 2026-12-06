@@ -42,6 +42,7 @@ class Website extends Model
         return [
             'business_id' => 'integer',
             'generated_content' => 'array',
+            'navigation_config' => 'array',
             'generated_at' => 'datetime',
             'published_version' => 'integer',
             'published_snapshot' => 'array',

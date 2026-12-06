@@ -3,9 +3,9 @@
 namespace App\Modules\Website\Services;
 
 use App\Modules\Business\Models\Business;
-use App\Modules\Sources\Models\BusinessSource;
 use App\Modules\Verification\Models\BusinessFact;
 use App\Modules\Verification\Services\FactNormalizer;
+use App\Modules\Website\Models\WebsiteMedia;
 
 class VerifiedWebsiteContextBuilder
 {
@@ -16,16 +16,12 @@ class VerifiedWebsiteContextBuilder
     /**
      * Build a strictly verified context payload for AI website generation and post-AI guardrails.
      *
-     * Only owner-confirmed and multi-source supported facts (plus non-conflicting onboarding profile
-     * fields) are eligible. Unverified single-source AI facts, conflicting facts, and rejected facts
-     * are explicitly excluded from factual claims.
-     *
      * @return array{
      *     business: array<string, mixed>,
      *     verified_facts: list<array<string, mixed>>,
      *     conflicted_fields: list<string>,
      *     missing_fields: list<string>,
-     *     gallery_images: list<array{source_id: int, url: string, alt: string}>,
+     *     gallery_images: list<array{media_id: int, url: string, alt: string}>,
      *     allowed_phones: list<string>,
      *     allowed_emails: list<string>,
      *     allowed_addresses: list<string>,
@@ -69,7 +65,6 @@ class VerifiedWebsiteContextBuilder
         $allowedSocialLinks = [];
         $allowedPrices = [];
 
-        // Owner-provided onboarding profile values are eligible unless the field has an active conflict.
         if (filled($business->phone) && ! in_array('phone', $conflictedFields, true)) {
             $allowedPhones[] = $this->normalizer->normalize('phone', (string) $business->phone);
         }
@@ -79,7 +74,7 @@ class VerifiedWebsiteContextBuilder
         }
 
         if (filled($business->address) && ! in_array('address', $conflictedFields, true)) {
-            $allowedAddresses[] = $this->normalizer->normalize('address', (string) $business->address);
+            $this->registerAllowedAddressVariants((string) $business->address, $business, $allowedAddresses);
         }
 
         if (filled($business->website_url) && ! in_array('website', $conflictedFields, true)) {
@@ -92,7 +87,7 @@ class VerifiedWebsiteContextBuilder
             match ($fact->field_name) {
                 'phone' => $allowedPhones[] = $normalized,
                 'email' => $allowedEmails[] = $normalized,
-                'address' => $allowedAddresses[] = $normalized,
+                'address' => $this->registerAllowedAddressVariants($fact->extracted_value, $business, $allowedAddresses),
                 'business_hours' => $allowedHours[] = $normalized,
                 'website' => $allowedWebsites[] = $normalized,
                 'social_link' => $allowedSocialLinks[] = $normalized,
@@ -101,15 +96,14 @@ class VerifiedWebsiteContextBuilder
             };
         }
 
-        $galleryImages = $business->sources()
-            ->whereIn('source_type', [BusinessSource::TYPE_PHOTO, BusinessSource::TYPE_PRICE_LIST])
-            ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
-            ->whereNotNull('storage_path')
+        // Only owner-approved public website media is eligible for website image slots
+        $approvedImages = $business->websiteMedia()
+            ->where('is_approved', true)
             ->get()
-            ->map(fn (BusinessSource $source): array => [
-                'source_id' => $source->id,
-                'url' => route('businesses.website.media', [$business, $source], false),
-                'alt' => $source->original_name ?? "{$business->name} photograph",
+            ->map(fn (WebsiteMedia $media): array => [
+                'media_id' => $media->id,
+                'url' => route('businesses.website.approved-media', [$business, $media], false),
+                'alt' => $media->alt_text ?? "{$business->name} image",
             ])
             ->values()
             ->all();
@@ -148,7 +142,7 @@ class VerifiedWebsiteContextBuilder
             'verified_facts' => $verifiedFactsList,
             'conflicted_fields' => array_values(array_unique($conflictedFields)),
             'missing_fields' => $missingFields,
-            'gallery_images' => $galleryImages,
+            'gallery_images' => $approvedImages,
             'allowed_phones' => array_values(array_unique($allowedPhones)),
             'allowed_emails' => array_values(array_unique($allowedEmails)),
             'allowed_addresses' => array_values(array_unique($allowedAddresses)),
@@ -157,5 +151,33 @@ class VerifiedWebsiteContextBuilder
             'allowed_social_links' => array_values(array_unique($allowedSocialLinks)),
             'allowed_prices' => $allowedPrices,
         ];
+    }
+
+    /**
+     * Allow verified street address combined with verified city/state/country variants without loosening verification.
+     *
+     * @param  list<string>  $allowedAddresses
+     */
+    private function registerAllowedAddressVariants(string $streetAddress, Business $business, array &$allowedAddresses): void
+    {
+        $base = trim($streetAddress);
+        if ($base === '') {
+            return;
+        }
+
+        $candidates = [$base];
+
+        if (filled($business->city)) {
+            $candidates[] = "{$base}, {$business->city}";
+            if (filled($business->state)) {
+                $candidates[] = "{$base}, {$business->city}, {$business->state}";
+                $candidates[] = "{$base}, {$business->city}, {$business->state}, {$business->country}";
+            }
+            $candidates[] = "{$base}, {$business->city}, {$business->country}";
+        }
+
+        foreach ($candidates as $candidate) {
+            $allowedAddresses[] = $this->normalizer->normalize('address', $candidate);
+        }
     }
 }

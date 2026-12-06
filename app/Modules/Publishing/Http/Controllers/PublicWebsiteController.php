@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Modules\Publishing\Services\PublicSlugService;
 use App\Modules\Website\Models\Website;
 use App\Modules\Website\Models\WebsiteSection;
+use App\Modules\Website\Services\NavigationBuilder;
+use App\Modules\Website\Services\SectionLayoutRegistry;
 use App\Modules\Website\Services\WebsitePayloadValidator;
 use App\Modules\Website\Services\WebsiteThemeRegistry;
 use Illuminate\Http\Response;
@@ -16,6 +18,8 @@ class PublicWebsiteController extends Controller
         string $slug,
         PublicSlugService $slugService,
         WebsiteThemeRegistry $themeRegistry,
+        SectionLayoutRegistry $layoutRegistry,
+        NavigationBuilder $navigationBuilder,
         WebsitePayloadValidator $payloadValidator,
     ): Response {
         $normalizedSlug = strtolower(trim($slug));
@@ -42,6 +46,7 @@ class PublicWebsiteController extends Controller
         $snapshotWebsite->slug = $website->slug;
         $snapshotWebsite->theme = $themeKey;
         $snapshotWebsite->status = Website::STATUS_PUBLISHED;
+        $snapshotWebsite->navigation_config = is_array($snapshot['navigation'] ?? null) ? $snapshot['navigation'] : null;
 
         $snapshotSections = collect($snapshot['sections'])
             ->filter(fn ($item): bool => is_array($item) && ($item['is_visible'] ?? true) === true)
@@ -50,6 +55,10 @@ class PublicWebsiteController extends Controller
             ->map(function (array $item): WebsiteSection {
                 $section = new WebsiteSection;
                 $section->section_type = (string) ($item['section_type'] ?? 'about');
+                $section->layout_variant = isset($item['layout_variant']) && is_string($item['layout_variant'])
+                    ? $item['layout_variant']
+                    : null;
+                $section->style_config = is_array($item['style_config'] ?? null) ? $item['style_config'] : [];
                 $section->heading = $item['heading'] ?? null;
                 $section->subheading = $item['subheading'] ?? null;
                 $section->body_content = $item['body_content'] ?? null;
@@ -66,10 +75,14 @@ class PublicWebsiteController extends Controller
             ->filter()
             ->first() ?? ($businessMeta['name'] ?? $snapshotWebsite->title);
 
+        $navigation = $snapshotWebsite->navigation_config ?: $navigationBuilder->build($snapshotWebsite, $snapshotSections);
+
         return response()->view('public.site', [
             'website' => $snapshotWebsite,
             'visibleSections' => $snapshotSections,
             'themeTokens' => $themeTokens,
+            'layoutRegistry' => $layoutRegistry,
+            'navigation' => $navigation,
             'payloadValidator' => $payloadValidator,
             'businessMeta' => $businessMeta,
             'metaDescription' => (string) $metaDescription,

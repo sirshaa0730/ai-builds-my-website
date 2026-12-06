@@ -1,10 +1,12 @@
 <?php
 
 use App\Modules\Business\Http\Controllers\BusinessController;
+use App\Modules\Publishing\Http\Controllers\PublicMediaController;
 use App\Modules\Publishing\Http\Controllers\PublicWebsiteController;
 use App\Modules\Publishing\Http\Controllers\PublishController;
 use App\Modules\Sources\Http\Controllers\BusinessSourceController;
 use App\Modules\Verification\Http\Controllers\VerificationController;
+use App\Modules\Website\Http\Controllers\WebsiteMediaController;
 use App\Modules\Website\Http\Controllers\WebsitePreviewController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +14,9 @@ Route::view('/', 'home')->name('home');
 
 Route::get('/sites/{slug}', [PublicWebsiteController::class, 'show'])
     ->name('sites.show');
+
+Route::get('/sites/{slug}/media/{media}', [PublicMediaController::class, 'show'])
+    ->name('sites.media');
 
 Route::get('/businesses/create', [BusinessController::class, 'create'])
     ->name('businesses.create');
@@ -82,4 +87,14 @@ Route::prefix('/businesses/{business}/website')
         Route::get('/media/{source}', [WebsitePreviewController::class, 'media'])
             ->scopeBindings()
             ->name('media');
+
+        Route::post('/media/{source}/approve', [WebsiteMediaController::class, 'approve'])
+            ->scopeBindings()
+            ->name('media.approve');
+
+        Route::delete('/media/{media}', [WebsiteMediaController::class, 'revoke'])
+            ->name('media.revoke');
+
+        Route::get('/approved-media/{media}', [WebsiteMediaController::class, 'showApproved'])
+            ->name('approved-media');
     });

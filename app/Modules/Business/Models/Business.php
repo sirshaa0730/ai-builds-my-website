@@ -7,6 +7,7 @@ use App\Modules\Sources\Models\BusinessSource;
 use App\Modules\Verification\Models\BusinessFact;
 use App\Modules\Verification\Models\ClarificationQuestion;
 use App\Modules\Website\Models\Website;
+use App\Modules\Website\Models\WebsiteMedia;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -129,5 +130,13 @@ class Business extends Model
     public function website(): HasOne
     {
         return $this->hasOne(Website::class)->latestOfMany();
+    }
+
+    /**
+     * Get owner-approved public display media for this business.
+     */
+    public function websiteMedia(): HasMany
+    {
+        return $this->hasMany(WebsiteMedia::class)->latest();
     }
 }
