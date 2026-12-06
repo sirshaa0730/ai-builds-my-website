@@ -17,11 +17,11 @@
 
 <section id="{{ $anchorId }}" data-section-type="{{ $section->section_type }}" data-layout-variant="{{ $variant }}" class="mx-auto max-w-6xl px-5 @md:px-10 {{ $spacingClass }}">
     <div class="{{ $alignment === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-2xl' }}">
-        <h2 class="text-2xl @md:text-3xl {{ $themeTokens['heading_font'] }} {{ $themeTokens['heading_class'] }}">
+        <h2 class="vi-h2 {{ $headingColorClass }}">
             {{ $section->heading }}
         </h2>
         @if ($section->subheading)
-            <p class="mt-1.5 text-sm font-medium {{ $mutedTextClass }}">{{ $section->subheading }}</p>
+            <p class="vi-accent-font mt-1.5 text-sm font-medium {{ $mutedTextClass }}">{{ $section->subheading }}</p>
         @endif
         @if ($section->body_content)
             <p class="mt-3 text-sm leading-relaxed {{ $mutedTextClass }}">{{ $section->body_content }}</p>
@@ -32,7 +32,7 @@
         @if ($variant === 'masonry')
             <div class="mt-8 columns-1 gap-4 space-y-4 @sm:columns-2 @lg:columns-3">
                 @foreach ($galleryUrls as $index => $imageUrl)
-                    <div class="break-inside-avoid overflow-hidden border {{ $themeTokens['border'] }} {{ $themeTokens['card_radius'] }}">
+                    <div class="vi-card break-inside-avoid overflow-hidden p-0">
                         <img
                             src="{{ $imageUrl }}"
                             alt="{{ $section->heading ?? 'Gallery' }} {{ $index + 1 }}"
@@ -47,7 +47,7 @@
                 $moreImages = array_slice($galleryUrls, 1);
             @endphp
             <div class="mt-8 space-y-4">
-                <div class="overflow-hidden border {{ $themeTokens['border'] }} {{ $themeTokens['card_radius'] }}">
+                <div class="vi-card overflow-hidden p-0">
                     <img
                         src="{{ $leadImage }}"
                         alt="{{ $section->heading ?? 'Featured work' }}"
@@ -57,7 +57,7 @@
                 @if (! empty($moreImages))
                     <div class="grid grid-cols-1 gap-4 @sm:grid-cols-2 @lg:grid-cols-3">
                         @foreach ($moreImages as $index => $imageUrl)
-                            <div class="overflow-hidden border {{ $themeTokens['border'] }} {{ $themeTokens['card_radius'] }}">
+                            <div class="vi-card overflow-hidden p-0">
                                 <img
                                     src="{{ $imageUrl }}"
                                     alt="{{ $section->heading ?? 'Gallery' }} {{ $index + 2 }}"
@@ -71,7 +71,7 @@
         @else
             <div class="mt-8 grid grid-cols-1 gap-4 @sm:grid-cols-2 @lg:grid-cols-3">
                 @foreach ($galleryUrls as $index => $imageUrl)
-                    <div class="overflow-hidden border {{ $themeTokens['border'] }} {{ $themeTokens['card_radius'] }}">
+                    <div class="vi-card overflow-hidden p-0">
                         <img
                             src="{{ $imageUrl }}"
                             alt="{{ $section->heading ?? 'Gallery' }} {{ $index + 1 }}"
@@ -86,17 +86,17 @@
     @if (! empty($items))
         <div class="mt-6 grid grid-cols-1 gap-5 {{ $variant === 'featured_project' ? '@md:grid-cols-2' : '@md:grid-cols-2 @lg:grid-cols-3' }}">
             @foreach ($items as $item)
-                <article class="min-w-0 p-5 {{ $themeTokens['card_bg'] }} {{ $themeTokens['card_radius'] }} {{ $themeTokens['text_primary'] }}">
+                <article class="vi-card min-w-0 p-5">
                     <div class="flex items-start justify-between gap-2">
-                        <h3 class="text-base font-semibold">{{ $item['name'] ?? 'Project' }}</h3>
+                        <h3 class="vi-heading vi-text-primary text-base font-semibold">{{ $item['name'] ?? 'Project' }}</h3>
                         @if (! empty($item['price']))
-                            <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $themeTokens['badge'] }}">
+                            <span class="vi-badge shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold">
                                 {{ $item['price'] }}
                             </span>
                         @endif
                     </div>
                     @if (! empty($item['description']))
-                        <p class="mt-2 text-sm leading-relaxed {{ $themeTokens['text_muted'] }}">{{ $item['description'] }}</p>
+                        <p class="vi-text-secondary mt-2 text-sm leading-relaxed">{{ $item['description'] }}</p>
                     @endif
                 </article>
             @endforeach

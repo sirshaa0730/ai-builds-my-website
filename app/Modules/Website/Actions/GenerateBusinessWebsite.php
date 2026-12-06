@@ -8,6 +8,7 @@ use App\Modules\Website\Models\Website;
 use App\Modules\Website\Models\WebsiteSection;
 use App\Modules\Website\Services\NavigationBuilder;
 use App\Modules\Website\Services\VerifiedWebsiteContextBuilder;
+use App\Modules\Website\Services\VisualIdentityResolver;
 use App\Modules\Website\Services\WebsiteThemeRegistry;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,7 @@ class GenerateBusinessWebsite
         private readonly GeminiWebsiteGenerator $generator,
         private readonly WebsiteThemeRegistry $themeRegistry,
         private readonly NavigationBuilder $navigationBuilder,
+        private readonly VisualIdentityResolver $visualIdentityResolver,
     ) {}
 
     public function execute(
@@ -30,14 +32,23 @@ class GenerateBusinessWebsite
 
         $context = $this->contextBuilder->build($business);
         $payload = $this->generator->generateWebsite($business, $context, $theme, $cleanBrief);
+        $recommendedIdentity = $this->visualIdentityResolver->recommendForBusiness($business, $theme, $cleanBrief);
 
-        return DB::transaction(function () use ($business, $payload, $context, $cleanBrief): Website {
+        return DB::transaction(function () use ($business, $payload, $context, $cleanBrief, $recommendedIdentity): Website {
             $website = $business->website()->first() ?? new Website;
             $website->business_id = $business->id;
             $website->title = $payload['title'];
             $website->theme = $payload['theme'];
             $website->template_identifier = 'flexible_design_v2';
             $website->design_brief = $cleanBrief;
+            if (! is_array($website->visual_identity) || empty($website->visual_identity['palette_key'])) {
+                $website->visual_identity = $recommendedIdentity;
+            } else {
+                // Never override the owner's selected palette/typography; refresh recommendation metadata only
+                $existingIdentity = $website->visual_identity;
+                $existingIdentity['recommended_by_ai'] = $recommendedIdentity['recommended_by_ai'];
+                $website->visual_identity = $existingIdentity;
+            }
             if (! $website->exists || blank($website->status)) {
                 $website->status = Website::STATUS_DRAFT;
             }

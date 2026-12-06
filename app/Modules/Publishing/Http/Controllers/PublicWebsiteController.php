@@ -8,6 +8,7 @@ use App\Modules\Website\Models\Website;
 use App\Modules\Website\Models\WebsiteSection;
 use App\Modules\Website\Services\NavigationBuilder;
 use App\Modules\Website\Services\SectionLayoutRegistry;
+use App\Modules\Website\Services\VisualIdentityResolver;
 use App\Modules\Website\Services\WebsitePayloadValidator;
 use App\Modules\Website\Services\WebsiteThemeRegistry;
 use Illuminate\Http\Response;
@@ -21,6 +22,7 @@ class PublicWebsiteController extends Controller
         SectionLayoutRegistry $layoutRegistry,
         NavigationBuilder $navigationBuilder,
         WebsitePayloadValidator $payloadValidator,
+        VisualIdentityResolver $visualIdentityResolver,
     ): Response {
         $normalizedSlug = strtolower(trim($slug));
 
@@ -76,11 +78,16 @@ class PublicWebsiteController extends Controller
             ->first() ?? ($businessMeta['name'] ?? $snapshotWebsite->title);
 
         $navigation = $snapshotWebsite->navigation_config ?: $navigationBuilder->build($snapshotWebsite, $snapshotSections);
+        $visualIdentity = $visualIdentityResolver->resolveForWebsite(
+            $snapshotWebsite,
+            is_array($snapshot['visual_identity'] ?? null) ? $snapshot['visual_identity'] : null,
+        );
 
         return response()->view('public.site', [
             'website' => $snapshotWebsite,
             'visibleSections' => $snapshotSections,
             'themeTokens' => $themeTokens,
+            'visualIdentity' => $visualIdentity,
             'layoutRegistry' => $layoutRegistry,
             'navigation' => $navigation,
             'payloadValidator' => $payloadValidator,

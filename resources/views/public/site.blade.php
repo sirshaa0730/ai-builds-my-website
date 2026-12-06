@@ -11,7 +11,7 @@
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="min-h-full {{ $themeTokens['page_bg'] }}">
+    <body class="min-h-full antialiased">
         <main class="@container">
             @include('website.partials.renderer', [
                 'website' => $website,
@@ -20,6 +20,7 @@
                 'layoutRegistry' => $layoutRegistry,
                 'navigation' => $navigation,
                 'payloadValidator' => $payloadValidator,
+                'visualIdentity' => $visualIdentity,
                 'isPublicView' => true,
             ])
         </main>

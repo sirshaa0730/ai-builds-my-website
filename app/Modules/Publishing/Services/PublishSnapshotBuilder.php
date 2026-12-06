@@ -8,6 +8,7 @@ use App\Modules\Website\Models\WebsiteMedia;
 use App\Modules\Website\Models\WebsiteSection;
 use App\Modules\Website\Services\NavigationBuilder;
 use App\Modules\Website\Services\SectionLayoutRegistry;
+use App\Modules\Website\Services\VisualIdentityResolver;
 use App\Modules\Website\Services\WebsitePayloadValidator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -18,6 +19,7 @@ class PublishSnapshotBuilder
         private readonly WebsitePayloadValidator $payloadValidator,
         private readonly SectionLayoutRegistry $layoutRegistry,
         private readonly NavigationBuilder $navigationBuilder,
+        private readonly VisualIdentityResolver $visualIdentityResolver,
     ) {}
 
     /**
@@ -56,10 +58,12 @@ class PublishSnapshotBuilder
         })->values()->all();
 
         $navigation = $this->navigationBuilder->build($website, $visibleSections);
+        $visualIdentityConfig = $this->visualIdentityResolver->resolveForWebsite($website)['config'];
 
         $corePayload = [
             'title' => (string) $this->sanitizeText($website->title),
             'theme' => (string) $website->theme,
+            'visual_identity' => $visualIdentityConfig,
             'business' => [
                 'name' => (string) $this->sanitizeText($business->name),
                 'category' => $this->sanitizeText($business->category),

@@ -9,4 +9,145 @@
     --font-display-serif: 'Playfair Display', ui-serif, Georgia, Cambria, 'Times New Roman', serif;
     --font-display-grotesk: 'Space Grotesk', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
     --font-editorial-serif: 'Lora', ui-serif, Georgia, Cambria, serif;
+    --font-luxury-serif: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+    --font-rounded-sans: 'Nunito', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-script-accent: 'Dancing Script', 'Playfair Display', cursive;
+    --font-magazine-display: 'Syne', 'Space Grotesk', ui-sans-serif, sans-serif;
+}
+
+/* Visual Identity Customization Studio CSS variable bindings */
+.vi-root {
+    background-color: var(--vi-bg);
+    color: var(--vi-text-primary);
+    font-family: var(--vi-font-body);
+    font-weight: var(--vi-body-weight, 400);
+    font-size: var(--vi-body-size, 1rem);
+    line-height: var(--vi-line-height, 1.6);
+}
+
+.vi-nav {
+    background-color: var(--vi-nav-bg, var(--vi-surface));
+    color: var(--vi-text-primary);
+    border-bottom: 1px solid var(--vi-border);
+}
+
+.vi-hero {
+    background: linear-gradient(155deg, var(--vi-surface) 0%, var(--vi-surface-muted) 55%, var(--vi-bg) 100%);
+    color: var(--vi-text-primary);
+}
+
+.vi-surface {
+    background-color: var(--vi-surface);
+    color: var(--vi-text-primary);
+}
+
+.vi-surface-muted {
+    background-color: var(--vi-surface-muted);
+    color: var(--vi-text-primary);
+}
+
+.vi-accent-band {
+    background-color: var(--vi-primary);
+    color: var(--vi-primary-text);
+}
+
+.vi-card {
+    background-color: var(--vi-surface);
+    color: var(--vi-text-primary);
+    border: 1px solid var(--vi-border);
+    border-radius: var(--vi-radius, 0.75rem);
+}
+
+.vi-border {
+    border-color: var(--vi-border);
+}
+
+.vi-text-primary {
+    color: var(--vi-text-primary);
+}
+
+.vi-text-secondary {
+    color: var(--vi-text-secondary);
+}
+
+.vi-heading {
+    font-family: var(--vi-font-heading);
+    font-weight: var(--vi-heading-weight, 600);
+    letter-spacing: var(--vi-letter-spacing, -0.02em);
+    line-height: 1.15;
+}
+
+.vi-h1 {
+    font-family: var(--vi-font-heading);
+    font-weight: var(--vi-heading-weight, 600);
+    letter-spacing: var(--vi-letter-spacing, -0.02em);
+    font-size: var(--vi-h1-size, clamp(1.875rem, 4vw, 3rem));
+    line-height: 1.1;
+}
+
+.vi-h2 {
+    font-family: var(--vi-font-heading);
+    font-weight: var(--vi-heading-weight, 600);
+    letter-spacing: var(--vi-letter-spacing, -0.015em);
+    font-size: var(--vi-h2-size, clamp(1.5rem, 2.5vw, 2rem));
+    line-height: 1.2;
+}
+
+.vi-accent-font {
+    font-family: var(--vi-font-accent);
+}
+
+.vi-badge {
+    background-color: var(--vi-accent);
+    color: var(--vi-accent-text);
+    border: 1px solid var(--vi-border);
+}
+
+.vi-accent-text {
+    color: var(--vi-primary);
+}
+
+.vi-btn-primary {
+    background-color: var(--vi-btn-bg);
+    color: var(--vi-btn-text);
+    border-radius: var(--vi-radius, 0.75rem);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.vi-btn-primary:hover {
+    opacity: 0.9;
+}
+
+.vi-btn-primary:focus-visible,
+.vi-btn-secondary:focus-visible,
+.vi-link:focus-visible,
+.vi-focus:focus-visible {
+    outline: 2px solid var(--vi-focus-ring);
+    outline-offset: 2px;
+}
+
+.vi-btn-secondary {
+    background-color: var(--vi-surface);
+    color: var(--vi-text-primary);
+    border: 1px solid var(--vi-border);
+    border-radius: var(--vi-radius, 0.75rem);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.vi-btn-secondary:hover {
+    background-color: var(--vi-surface-muted);
+}
+
+.vi-link {
+    color: var(--vi-link);
+}
+
+.vi-link:hover {
+    opacity: 0.85;
+}
+
+.vi-footer {
+    background-color: var(--vi-surface-muted);
+    color: var(--vi-text-secondary);
+    border-top: 1px solid var(--vi-border);
 }

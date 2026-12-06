@@ -339,6 +339,349 @@
             </section>
         @endif
 
+        @if ($website !== null)
+            @php
+                $viConfig = $visualIdentity['config'] ?? [];
+                $viPaletteKey = $viConfig['palette_key'] ?? 'cool_winter';
+                $viAppearanceMode = $viConfig['appearance_mode'] ?? 'light';
+                $viCustomColors = is_array($viConfig['custom_colors'] ?? null) ? $viConfig['custom_colors'] : [];
+                $viTypo = is_array($viConfig['typography'] ?? null) ? $viConfig['typography'] : [];
+                $viSavedVars = $viAppearanceMode === 'dark'
+                    ? ($visualIdentity['css_vars_dark'] ?? [])
+                    : ($visualIdentity['css_vars_light'] ?? []);
+                $studioCatalogJson = [
+                    'palettes' => $palettes,
+                    'fonts' => $typographyFonts,
+                    'presets' => $typographyPresets,
+                    'scales' => \App\Modules\Website\Services\TypographyRegistry::ALLOWED_HEADING_SCALES,
+                    'bodySizes' => \App\Modules\Website\Services\TypographyRegistry::ALLOWED_BODY_SIZES,
+                    'letterSpacings' => \App\Modules\Website\Services\TypographyRegistry::ALLOWED_LETTER_SPACINGS,
+                    'lineHeights' => \App\Modules\Website\Services\TypographyRegistry::ALLOWED_LINE_HEIGHTS,
+                    'savedVars' => $viSavedVars,
+                    'savedLabel' => ($visualIdentity['palette']['label'] ?? 'Cool Winter').' · '.ucfirst($viAppearanceMode),
+                ];
+                $activeContrastWarnings = session('contrast_warnings', $visualIdentity['contrast_warnings'] ?? []);
+            @endphp
+
+            {{-- Visual Identity Customization Studio --}}
+            <section data-visual-studio class="mb-6 rounded-2xl border border-slate-800 bg-slate-900/75 p-5 sm:p-6">
+                <script type="application/json" id="visual-identity-studio-data">@json($studioCatalogJson)</script>
+
+                <div class="flex flex-col gap-3 border-b border-slate-800 pb-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-base font-semibold text-white">Visual Identity Customization Studio</h2>
+                            <span class="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
+                                {{ $visualIdentity['palette']['label'] ?? 'Custom' }} &middot; {{ ucfirst($viAppearanceMode) }}
+                            </span>
+                        </div>
+                        <p class="mt-1 text-xs text-slate-400">
+                            Customize seasonal colours, Light/Dark/System appearance, typography pairings, and accents with instant preview. Verified page content is preserved untouched.
+                        </p>
+                        @if (! empty($viConfig['rationale']))
+                            <p class="mt-1 text-[11px] text-cyan-300/90">
+                                AI Recommendation Note: {{ $viConfig['rationale'] }}
+                            </p>
+                        @endif
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            data-compare-saved
+                            aria-pressed="false"
+                            class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
+                        >
+                            Compare vs Saved
+                        </button>
+
+                        <form action="{{ route('businesses.website.visual-identity.reset', $business) }}" method="POST">
+                            @csrf
+                            <button
+                                type="submit"
+                                class="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                            >
+                                Reset to AI Recommendation
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                @if (! empty($activeContrastWarnings))
+                    <div role="status" class="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-100">
+                        <p class="font-semibold text-amber-200">Accessibility Contrast Advisory (Saved Visual Identity)</p>
+                        <ul class="mt-1.5 list-disc space-y-1 pl-4 text-amber-200/90">
+                            @foreach ($activeContrastWarnings as $warning)
+                                <li>{{ $warning['message'] }} Suggested accessible colour: <code class="font-mono font-semibold">{{ $warning['suggestion'] }}</code></li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <div data-live-contrast-banner role="status" class="mt-4 hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-100">
+                    <p class="font-semibold text-amber-200">Live Contrast Warning &mdash; Low Readability Detected</p>
+                    <ul data-live-contrast-list class="mt-1.5 list-disc space-y-1 pl-4 text-amber-200/90"></ul>
+                </div>
+
+                <form action="{{ route('businesses.website.visual-identity.update', $business) }}" method="POST" class="mt-5 space-y-6">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="palette_key" value="{{ old('palette_key', $viPaletteKey) }}">
+                    <input type="hidden" name="appearance_mode" value="{{ old('appearance_mode', $viAppearanceMode) }}">
+                    <input type="hidden" name="typography[preset_key]" value="{{ old('typography.preset_key', $viTypo['preset_key'] ?? 'modern_sans') }}">
+                    <input type="hidden" name="clear_custom_colors" value="0">
+
+                    {{-- 1. Appearance Mode & 12 Seasonal / Aesthetic Palettes --}}
+                    <div class="space-y-3">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">1. Colour Palettes (12 Collections)</h3>
+                                <p class="text-[11px] text-slate-400">Select a complete coordinated palette with dedicated Light and Dark mode token systems.</p>
+                            </div>
+                            <div class="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-950 p-1" role="group" aria-label="Website Appearance Mode">
+                                @foreach (['light' => 'Light Mode', 'dark' => 'Dark Mode', 'system' => 'System Auto'] as $modeKey => $modeLabel)
+                                    @php $isSelectedMode = old('appearance_mode', $viAppearanceMode) === $modeKey; @endphp
+                                    <button
+                                        type="button"
+                                        data-appearance-select="{{ $modeKey }}"
+                                        aria-pressed="{{ $isSelectedMode ? 'true' : 'false' }}"
+                                        class="rounded-lg px-3 py-1.5 text-xs font-medium transition {{ $isSelectedMode ? 'bg-indigo-500 text-white' : 'bg-slate-950 text-slate-300 hover:text-white' }}"
+                                    >
+                                        {{ $modeLabel }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            @foreach ($palettes as $pKey => $palette)
+                                @php
+                                    $isSelectedPalette = old('palette_key', $viPaletteKey) === $pKey;
+                                    $lightSwatches = $palette['light'];
+                                    $darkSwatches = $palette['dark'];
+                                @endphp
+                                <button
+                                    type="button"
+                                    data-palette-select="{{ $pKey }}"
+                                    aria-pressed="{{ $isSelectedPalette ? 'true' : 'false' }}"
+                                    class="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950/90 p-3 text-left transition hover:border-slate-600 {{ $isSelectedPalette ? 'ring-2 ring-indigo-400 border-indigo-400' : '' }}"
+                                >
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div>
+                                            <p class="text-xs font-semibold text-white">{{ $palette['label'] }}</p>
+                                            <p class="text-[10px] font-medium text-indigo-300/90">{{ $palette['season_group'] }}</p>
+                                        </div>
+                                        <div class="flex -space-x-1">
+                                            <span class="h-4 w-4 rounded-full border border-white/20" style="background-color: {{ $lightSwatches['background'] }}"></span>
+                                            <span class="h-4 w-4 rounded-full border border-white/20" style="background-color: {{ $lightSwatches['primary'] }}"></span>
+                                            <span class="h-4 w-4 rounded-full border border-white/20" style="background-color: {{ $lightSwatches['accent'] }}"></span>
+                                            <span class="h-4 w-4 rounded-full border border-white/20" style="background-color: {{ $darkSwatches['background'] }}"></span>
+                                        </div>
+                                    </div>
+                                    <p class="mt-2 line-clamp-2 text-[11px] leading-snug text-slate-400">{{ $palette['mood'] }}</p>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    {{-- 2. Typography Studio --}}
+                    <div class="space-y-4 border-t border-slate-800 pt-5">
+                        <div>
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">2. Typography &amp; Font Pairings (8 Categories)</h3>
+                            <p class="text-[11px] text-slate-400">Pick a curated pairing preset or customize headings, readable body copy, weights, and scale.</p>
+                        </div>
+
+                        <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                            @foreach ($typographyPresets as $tKey => $preset)
+                                @php $isPresetActive = old('typography.preset_key', $viTypo['preset_key'] ?? 'modern_sans') === $tKey; @endphp
+                                <button
+                                    type="button"
+                                    data-typo-preset-select="{{ $tKey }}"
+                                    aria-pressed="{{ $isPresetActive ? 'true' : 'false' }}"
+                                    class="rounded-xl border p-3 text-left transition {{ $isPresetActive ? 'border-indigo-400 bg-indigo-500/15' : 'border-slate-800 bg-slate-950/70 hover:border-slate-600' }}"
+                                >
+                                    <p class="text-xs font-semibold text-white">{{ $preset['label'] }}</p>
+                                    <p class="mt-1 line-clamp-2 text-[11px] text-slate-400">{{ $preset['description'] }}</p>
+                                </button>
+                            @endforeach
+                        </div>
+
+                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                            <div>
+                                <label for="vi-heading-font" class="block text-[11px] font-medium text-slate-300">Heading Font</label>
+                                <select id="vi-heading-font" name="typography[heading_font]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach ($headingFontKeys as $fKey)
+                                        <option value="{{ $fKey }}" @selected(old('typography.heading_font', $viTypo['heading_font'] ?? 'instrument_sans') === $fKey)>
+                                            {{ $typographyFonts[$fKey]['label'] }} ({{ $typographyFonts[$fKey]['category'] }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="vi-body-font" class="block text-[11px] font-medium text-slate-300">Body Font (High Legibility)</label>
+                                <select id="vi-body-font" name="typography[body_font]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach ($bodyFontKeys as $fKey)
+                                        <option value="{{ $fKey }}" @selected(old('typography.body_font', $viTypo['body_font'] ?? 'instrument_sans') === $fKey)>
+                                            {{ $typographyFonts[$fKey]['label'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="vi-accent-font" class="block text-[11px] font-medium text-slate-300">Accent / Badge Font</label>
+                                <select id="vi-accent-font" name="typography[accent_font]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach ($headingFontKeys as $fKey)
+                                        <option value="{{ $fKey }}" @selected(old('typography.accent_font', $viTypo['accent_font'] ?? 'instrument_sans') === $fKey)>
+                                            {{ $typographyFonts[$fKey]['label'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="vi-heading-weight" class="block text-[11px] font-medium text-slate-300">Heading Weight</label>
+                                <select id="vi-heading-weight" name="typography[heading_weight]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach (\App\Modules\Website\Services\TypographyRegistry::ALLOWED_HEADING_WEIGHTS as $w)
+                                        <option value="{{ $w }}" @selected((string) old('typography.heading_weight', $viTypo['heading_weight'] ?? '600') === $w)>{{ $w }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="vi-body-weight" class="block text-[11px] font-medium text-slate-300">Body Weight</label>
+                                <select id="vi-body-weight" name="typography[body_weight]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach (\App\Modules\Website\Services\TypographyRegistry::ALLOWED_BODY_WEIGHTS as $w)
+                                        <option value="{{ $w }}" @selected((string) old('typography.body_weight', $viTypo['body_weight'] ?? '400') === $w)>{{ $w }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="vi-heading-scale" class="block text-[11px] font-medium text-slate-300">Heading Scale</label>
+                                <select id="vi-heading-scale" name="typography[heading_scale]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach (\App\Modules\Website\Services\TypographyRegistry::ALLOWED_HEADING_SCALES as $sKey => $sData)
+                                        <option value="{{ $sKey }}" @selected(old('typography.heading_scale', $viTypo['heading_scale'] ?? 'balanced') === $sKey)>{{ $sData['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="vi-body-size" class="block text-[11px] font-medium text-slate-300">Body Text Size</label>
+                                <select id="vi-body-size" name="typography[body_size]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach (\App\Modules\Website\Services\TypographyRegistry::ALLOWED_BODY_SIZES as $bKey => $bData)
+                                        <option value="{{ $bKey }}" @selected(old('typography.body_size', $viTypo['body_size'] ?? 'base') === $bKey)>{{ $bData['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="vi-letter-spacing" class="block text-[11px] font-medium text-slate-300">Letter Spacing</label>
+                                <select id="vi-letter-spacing" name="typography[letter_spacing]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach (\App\Modules\Website\Services\TypographyRegistry::ALLOWED_LETTER_SPACINGS as $lKey => $lData)
+                                        <option value="{{ $lKey }}" @selected(old('typography.letter_spacing', $viTypo['letter_spacing'] ?? 'normal') === $lKey)>{{ $lData['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="vi-line-height" class="block text-[11px] font-medium text-slate-300">Line Height</label>
+                                <select id="vi-line-height" name="typography[line_height]" data-typo-control class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white">
+                                    @foreach (\App\Modules\Website\Services\TypographyRegistry::ALLOWED_LINE_HEIGHTS as $lhKey => $lhData)
+                                        <option value="{{ $lhKey }}" @selected(old('typography.line_height', $viTypo['line_height'] ?? 'normal') === $lhKey)>{{ $lhData['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        {{-- Live Typography Specimen Sample Card --}}
+                        <div data-studio-typo-sample class="vi-card p-5">
+                            <span class="vi-badge vi-accent-font inline-flex rounded-full px-3 py-0.5 text-xs font-medium">
+                                Accent &amp; Kicker Specimen
+                            </span>
+                            <p class="vi-h2 vi-text-primary mt-2">
+                                Live Typography Preview &mdash; {{ $business->name }}
+                            </p>
+                            <p class="vi-text-secondary mt-2 max-w-2xl text-sm">
+                                Body copy always uses a verified readable reading font so customers can scan descriptions, hours, and pricing effortlessly across desktop and mobile screens.
+                            </p>
+                        </div>
+                    </div>
+
+                    {{-- 3. Advanced Custom Colour Overrides --}}
+                    <div class="space-y-3 border-t border-slate-800 pt-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">3. Custom Colour Controls (Optional Hex Overrides)</h3>
+                                <p class="text-[11px] text-slate-400">Override any specific role with a 6-digit hex code (#RRGGBB) or leave blank to use your selected palette.</p>
+                            </div>
+                            <button
+                                type="button"
+                                data-reset-custom-colors
+                                class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
+                            >
+                                Reset Custom Colours to Palette
+                            </button>
+                        </div>
+
+                        @php
+                            $activeTokens = $visualIdentity['active_tokens'] ?? [];
+                            $customColorFields = [
+                                'primary' => 'Primary & Button',
+                                'accent' => 'Visual Accent / Badge',
+                                'background' => 'Page Background',
+                                'text_primary' => 'Heading & Body Text',
+                                'text_secondary' => 'Secondary Text',
+                            ];
+                        @endphp
+                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                            @foreach ($customColorFields as $cKey => $cLabel)
+                                @php
+                                    $savedHex = old("custom_colors.{$cKey}", $viCustomColors[$cKey] ?? '');
+                                    $pickerDefault = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $savedHex) ? $savedHex : ($activeTokens[$cKey] ?? '#1D4ED8');
+                                @endphp
+                                <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
+                                    <label for="vi-color-{{ $cKey }}" class="block text-[11px] font-medium text-slate-300">{{ $cLabel }}</label>
+                                    <div class="mt-1.5 flex items-center gap-2">
+                                        <input
+                                            type="color"
+                                            data-color-picker="{{ $cKey }}"
+                                            value="{{ $pickerDefault }}"
+                                            aria-label="{{ $cLabel }} picker"
+                                            class="h-8 w-9 shrink-0 cursor-pointer rounded border border-slate-700 bg-transparent p-0"
+                                        >
+                                        <input
+                                            id="vi-color-{{ $cKey }}"
+                                            type="text"
+                                            name="custom_colors[{{ $cKey }}]"
+                                            data-color-hex="{{ $cKey }}"
+                                            value="{{ $savedHex }}"
+                                            maxlength="7"
+                                            placeholder="{{ $activeTokens[$cKey] ?? '#1D4ED8' }}"
+                                            class="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-xs text-white placeholder:text-slate-500"
+                                        >
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
+                        <p class="text-[11px] text-slate-400">
+                            Changes appear immediately below in Live Preview. Click <strong class="text-slate-200">Apply Visual Identity</strong> to save your draft styles.
+                        </p>
+                        <button
+                            type="submit"
+                            class="inline-flex items-center rounded-xl bg-indigo-500 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/20 transition hover:bg-indigo-400"
+                        >
+                            Apply Visual Identity
+                        </button>
+                    </div>
+                </form>
+            </section>
+        @endif
+
         {{-- Live Website Preview Frame --}}
         @if ($website === null)
             <div class="rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-16 text-center">
@@ -357,6 +700,7 @@
                         'layoutRegistry' => $layoutRegistry,
                         'navigation' => $navigation,
                         'payloadValidator' => $payloadValidator,
+                        'visualIdentity' => $visualIdentity,
                     ])
                 </div>
             </div>

@@ -19,7 +19,19 @@ export default defineConfig({
                     weights: [500, 600, 700],
                 }),
                 bunny('Lora', {
-                    weights: [400, 500, 600],
+                    weights: [400, 500, 600, 700],
+                }),
+                bunny('Cormorant Garamond', {
+                    weights: [500, 600, 700],
+                }),
+                bunny('Nunito', {
+                    weights: [400, 600, 700],
+                }),
+                bunny('Dancing Script', {
+                    weights: [600, 700],
+                }),
+                bunny('Syne', {
+                    weights: [600, 700],
                 }),
             ],
         }),

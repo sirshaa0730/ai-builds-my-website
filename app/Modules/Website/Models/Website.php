@@ -43,6 +43,7 @@ class Website extends Model
             'business_id' => 'integer',
             'generated_content' => 'array',
             'navigation_config' => 'array',
+            'visual_identity' => 'array',
             'generated_at' => 'datetime',
             'published_version' => 'integer',
             'published_snapshot' => 'array',

@@ -59,9 +59,14 @@ This document explains the core architectural, product, security, and budget-dri
 
 ## 8. Immutable Frozen Snapshots & Isolated Draft Editing
 
-- **Decision:** `PublishWebsite` freezes validated site state into `websites.published_snapshot` (title, theme, safe business metadata, computed navigation, ordered visible sections with `layout_variant`/`style_config`, version number, and `content_hash`) and sets `status = 'published'`.
-- **Rationale:** Owners can freely tweak draft sections, `layout_variant`, `style_config`, or run `RegenerateWebsiteSection` / `GenerateBusinessWebsite` without altering the live public website or bypassing `PublishFactualIntegrityGate` until clicking **Republish Updates**. Calling `UnpublishWebsite` sets `status = 'unpublished'`, causing `/sites/{slug}` and `/sites/{slug}/media/{media}` to return `404` immediately while keeping draft edits intact.
+- **Decision:** `PublishWebsite` freezes validated site state into `websites.published_snapshot` (title, theme, `visual_identity`, safe business metadata, computed navigation, ordered visible sections with `layout_variant`/`style_config`, version number, and `content_hash`) and sets `status = 'published'`.
+- **Rationale:** Owners can freely customize colours, Light/Dark/System appearance modes, typography pairings, draft sections, `layout_variant`, `style_config`, or run `RegenerateWebsiteSection` / `GenerateBusinessWebsite` without altering the live public website or bypassing `PublishFactualIntegrityGate` until clicking **Republish Updates**. Calling `UnpublishWebsite` sets `status = 'unpublished'`, causing `/sites/{slug}` and `/sites/{slug}/media/{media}` to return `404` immediately while keeping draft edits and `visual_identity` intact.
 - **Trade-off:** Changes made in the editor do not appear live until explicitly republished.
+
+## 8b. Scoped CSS Custom Properties for Visual Identity Studio (Milestone 8)
+
+- **Decision:** Render all website themes, 12 seasonal/curated colour palettes, Light/Dark/System modes, 8 typography categories, and optional `#RRGGBB` custom colour overrides through scoped CSS custom properties (`--vi-*` attached to `[data-site-root]`) alongside Tailwind CSS v4 rather than generating arbitrary dynamic utility strings or using CSS `invert()`.
+- **Rationale:** Tailwind CSS v4 purges arbitrary runtime hex classes and cannot dynamically preview unsaved custom colours in the browser. Scoped CSS variables enable zero-reload instant preview, native `@media (prefers-color-scheme: dark)` handling for System Auto mode, strict `#RRGGBB` and allowlist sanitization in `VisualIdentityResolver` / `UpdateVisualIdentityRequest`, and safe WCAG 2.1 contrast advisories (`ColorContrastChecker`) without mutating verified business facts.
 
 ## 9. Private Source Storage & Owner-Approved Public Media
 

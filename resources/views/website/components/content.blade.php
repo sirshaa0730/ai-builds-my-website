@@ -9,11 +9,11 @@
     @if (($variant === 'text_image_split' || $variant === 'image_text_split') && $sectionImage)
         <div class="grid grid-cols-1 items-center gap-8 @md:grid-cols-12">
             <div class="min-w-0 @md:col-span-7 {{ $variant === 'image_text_split' ? '@md:order-2' : '' }}">
-                <h2 class="text-2xl @md:text-3xl {{ $themeTokens['heading_font'] }} {{ $themeTokens['heading_class'] }}">
+                <h2 class="vi-h2 {{ $headingColorClass }}">
                     {{ $section->heading }}
                 </h2>
                 @if ($section->subheading)
-                    <p class="mt-1.5 text-sm font-medium {{ $mutedTextClass }}">{{ $section->subheading }}</p>
+                    <p class="vi-accent-font mt-1.5 text-sm font-medium {{ $mutedTextClass }}">{{ $section->subheading }}</p>
                 @endif
                 @if ($section->body_content)
                     <p class="mt-4 whitespace-pre-line text-sm leading-relaxed @md:text-base {{ $mutedTextClass }}">
@@ -22,7 +22,7 @@
                 @endif
             </div>
             <div class="@md:col-span-5 {{ $variant === 'image_text_split' ? '@md:order-1' : '' }}">
-                <div class="overflow-hidden border {{ $themeTokens['border'] }} {{ $themeTokens['card_radius'] }}">
+                <div class="vi-card overflow-hidden p-0">
                     <img
                         src="{{ $sectionImage }}"
                         alt="{{ $section->heading ?: $section->typeLabel() }}"
@@ -35,11 +35,11 @@
         <div class="grid grid-cols-1 gap-6 @md:grid-cols-12">
             <div class="min-w-0 @md:col-span-4">
                 @if ($section->subheading)
-                    <p class="text-xs font-semibold uppercase tracking-widest {{ $surface === 'accent' ? 'opacity-80' : $themeTokens['accent_text'] }}">
+                    <p class="vi-accent-font text-xs font-semibold uppercase tracking-widest {{ $surface === 'accent' ? 'opacity-85' : 'vi-accent-text' }}">
                         {{ $section->subheading }}
                     </p>
                 @endif
-                <h2 class="mt-2 text-2xl @md:text-3xl {{ $themeTokens['heading_font'] }} {{ $themeTokens['heading_class'] }}">
+                <h2 class="vi-h2 mt-2 {{ $headingColorClass }}">
                     {{ $section->heading }}
                 </h2>
             </div>
@@ -55,11 +55,11 @@
         </div>
     @else
         <div class="{{ $variant === 'centered_content' || $alignment === 'center' ? 'mx-auto max-w-3xl text-center' : 'max-w-3xl' }}">
-            <h2 class="text-2xl @md:text-3xl {{ $themeTokens['heading_font'] }} {{ $themeTokens['heading_class'] }}">
+            <h2 class="vi-h2 {{ $headingColorClass }}">
                 {{ $section->heading }}
             </h2>
             @if ($section->subheading)
-                <p class="mt-1.5 text-sm font-medium {{ $mutedTextClass }}">{{ $section->subheading }}</p>
+                <p class="vi-accent-font mt-1.5 text-sm font-medium {{ $mutedTextClass }}">{{ $section->subheading }}</p>
             @endif
             @if ($section->body_content)
                 <p class="mt-4 whitespace-pre-line text-sm leading-relaxed @md:text-base {{ $mutedTextClass }}">

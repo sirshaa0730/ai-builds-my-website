@@ -4,11 +4,41 @@
     $contactSection = $visibleSections->first(fn ($s) => in_array($s->section_type, [\App\Modules\Website\Models\WebsiteSection::TYPE_CONTACT, \App\Modules\Website\Models\WebsiteSection::TYPE_BUSINESS_INFO], true));
     $contactAnchor = $contactSection ? '#'.$contactSection->anchorId() : null;
     $hasFooter = $visibleSections->contains(fn ($s) => $s->section_type === \App\Modules\Website\Models\WebsiteSection::TYPE_FOOTER);
+
+    $vi = $visualIdentity ?? app(\App\Modules\Website\Services\VisualIdentityResolver::class)->resolveForWebsite($website ?? null);
+    $viAppearance = $vi['appearance_mode'] ?? 'light';
+    $baseVars = $viAppearance === 'dark' ? $vi['css_vars_dark'] : $vi['css_vars_light'];
+    $darkVars = $vi['css_vars_dark'];
+    $siteScopeId = 'site-root-'.($website->id ?? 'public');
+    $sanitizeCssVal = fn (string $v): string => str_replace(['<', '>', ';', '{', '}'], '', $v);
 @endphp
 
-<div id="top" class="{{ $isPublic ? 'min-h-screen' : 'overflow-hidden rounded-2xl border '.$themeTokens['border'].' shadow-2xl' }} {{ $themeTokens['page_bg'] }} {{ $themeTokens['body_font'] }}">
+<style data-vi-style-for="{{ $siteScopeId }}">
+[data-site-root="{{ $siteScopeId }}"] {
+@foreach ($baseVars as $varName => $varValue)
+    {{ $varName }}: {!! $sanitizeCssVal((string) $varValue) !!};
+@endforeach
+}
+@if ($viAppearance === 'system')
+@media (prefers-color-scheme: dark) {
+    [data-site-root="{{ $siteScopeId }}"] {
+@foreach ($darkVars as $varName => $varValue)
+        {{ $varName }}: {!! $sanitizeCssVal((string) $varValue) !!};
+@endforeach
+    }
+}
+@endif
+</style>
+
+<div
+    id="top"
+    data-site-root="{{ $siteScopeId }}"
+    data-vi-palette="{{ $vi['config']['palette_key'] ?? 'cool_winter' }}"
+    data-vi-appearance="{{ $viAppearance }}"
+    class="vi-root {{ $isPublic ? 'min-h-screen' : 'overflow-hidden rounded-2xl border vi-border shadow-2xl' }}"
+>
     @if (! $isPublic && $website->status !== \App\Modules\Website\Models\Website::STATUS_PUBLISHED)
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs {{ $themeTokens['border'] }} {{ $themeTokens['surface_bg'] }} {{ $themeTokens['text_primary'] }}">
+        <div class="vi-surface vi-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs vi-text-primary">
             <span class="font-medium">
                 @if ($website->isUnpublished())
                     Preview Mode &mdash; Unpublished (Offline)
@@ -16,9 +46,14 @@
                     Draft Preview &mdash; Unpublished Website
                 @endif
             </span>
-            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-medium {{ $themeTokens['badge'] }}">
-                Theme: {{ $themeTokens['label'] }}
-            </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="vi-badge rounded-full px-2.5 py-0.5 text-[11px] font-medium">
+                    Theme: {{ $themeTokens['label'] }}
+                </span>
+                <span class="rounded-full border vi-border px-2.5 py-0.5 text-[11px] font-medium vi-text-secondary" data-vi-active-label>
+                    Palette: {{ $vi['palette']['label'] ?? 'Custom' }} &middot; {{ ucfirst($viAppearance) }}
+                </span>
+            </div>
         </div>
     @endif
 
@@ -44,11 +79,12 @@
             };
             $surface = $styleConfig['surface'] ?? 'default';
             $surfaceWrapperClass = match ($surface) {
-                'muted' => $themeTokens['muted_bg'].' '.$themeTokens['text_primary'],
-                'accent' => $themeTokens['accent_bg'],
+                'muted' => 'vi-surface-muted',
+                'accent' => 'vi-accent-band',
                 default => '',
             };
-            $mutedTextClass = $surface === 'accent' ? 'opacity-90' : $themeTokens['text_muted'];
+            $headingColorClass = $surface === 'accent' ? '' : 'vi-text-primary';
+            $mutedTextClass = $surface === 'accent' ? 'opacity-90' : 'vi-text-secondary';
             $alignment = $styleConfig['alignment'] ?? 'left';
 
             $shared = [
@@ -60,6 +96,7 @@
                 'anchorId' => $anchorId,
                 'spacingClass' => $spacingClass,
                 'surface' => $surface,
+                'headingColorClass' => $headingColorClass,
                 'mutedTextClass' => $mutedTextClass,
                 'alignment' => $alignment,
                 'themeTokens' => $themeTokens,
@@ -96,18 +133,18 @@
         @endif
     @empty
         <div class="px-6 py-16 text-center">
-            <p class="text-base font-semibold">No visible sections</p>
-            <p class="mt-2 text-sm {{ $themeTokens['text_muted'] }}">
+            <p class="text-base font-semibold vi-text-primary">No visible sections</p>
+            <p class="mt-2 text-sm vi-text-secondary">
                 Enable at least one section below or generate the website again.
             </p>
         </div>
     @endforelse
 
     @if (! $hasFooter && $visibleSections->isNotEmpty())
-        <footer class="px-5 py-8 @md:px-10 {{ $themeTokens['footer_bg'] }}">
+        <footer class="vi-footer px-5 py-8 @md:px-10">
             <div class="mx-auto flex max-w-6xl flex-col gap-3 text-xs @md:flex-row @md:items-center @md:justify-between">
-                <span class="font-medium">{{ $website->title }}</span>
-                <span class="opacity-75">Powered by verified business information</span>
+                <span class="font-medium vi-text-primary">{{ $website->title }}</span>
+                <span class="opacity-85">Powered by verified business information</span>
             </div>
         </footer>
     @endif

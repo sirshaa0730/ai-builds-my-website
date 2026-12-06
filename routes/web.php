@@ -85,6 +85,12 @@ Route::prefix('/businesses/{business}/website')
         Route::post('/generate', [WebsitePreviewController::class, 'generate'])
             ->name('generate');
 
+        Route::patch('/visual-identity', [WebsitePreviewController::class, 'updateVisualIdentity'])
+            ->name('visual-identity.update');
+
+        Route::post('/visual-identity/reset', [WebsitePreviewController::class, 'resetVisualIdentity'])
+            ->name('visual-identity.reset');
+
         Route::post('/publish', [PublishController::class, 'publish'])
             ->name('publish');
 

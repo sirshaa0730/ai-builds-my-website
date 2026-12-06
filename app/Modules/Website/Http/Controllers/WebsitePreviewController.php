@@ -9,14 +9,19 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Sources\Models\BusinessSource;
 use App\Modules\Website\Actions\GenerateBusinessWebsite;
 use App\Modules\Website\Actions\RegenerateWebsiteSection;
+use App\Modules\Website\Actions\UpdateVisualIdentity;
 use App\Modules\Website\Actions\UpdateWebsiteSection;
 use App\Modules\Website\Http\Requests\GenerateWebsiteRequest;
 use App\Modules\Website\Http\Requests\RegenerateSectionRequest;
 use App\Modules\Website\Http\Requests\UpdateSectionRequest;
+use App\Modules\Website\Http\Requests\UpdateVisualIdentityRequest;
 use App\Modules\Website\Models\WebsiteSection;
 use App\Modules\Website\Services\NavigationBuilder;
 use App\Modules\Website\Services\SectionLayoutRegistry;
+use App\Modules\Website\Services\TypographyRegistry;
 use App\Modules\Website\Services\VerifiedWebsiteContextBuilder;
+use App\Modules\Website\Services\VisualIdentityResolver;
+use App\Modules\Website\Services\VisualPaletteRegistry;
 use App\Modules\Website\Services\WebsitePayloadValidator;
 use App\Modules\Website\Services\WebsiteThemeRegistry;
 use Illuminate\Http\RedirectResponse;
@@ -35,6 +40,9 @@ class WebsitePreviewController extends Controller
         NavigationBuilder $navigationBuilder,
         VerifiedWebsiteContextBuilder $contextBuilder,
         WebsitePayloadValidator $payloadValidator,
+        VisualIdentityResolver $visualIdentityResolver,
+        VisualPaletteRegistry $paletteRegistry,
+        TypographyRegistry $typographyRegistry,
     ): View {
         $this->authorizeBusinessAccess($request, $business);
 
@@ -43,6 +51,9 @@ class WebsitePreviewController extends Controller
         $activeThemeKey = $website?->theme ?? $recommendedTheme;
         $themeTokens = $themeRegistry->get($activeThemeKey);
         $context = $contextBuilder->build($business);
+        $visualIdentity = $website !== null
+            ? $visualIdentityResolver->resolveForWebsite($website)
+            : $visualIdentityResolver->resolveRenderData($visualIdentityResolver->recommendForBusiness($business, $activeThemeKey));
 
         $visibleSections = $website
             ? $website->sections->where('is_visible', true)->values()
@@ -71,6 +82,12 @@ class WebsitePreviewController extends Controller
             'activeThemeKey' => $activeThemeKey,
             'recommendedTheme' => $recommendedTheme,
             'themeTokens' => $themeTokens,
+            'visualIdentity' => $visualIdentity,
+            'palettes' => $paletteRegistry->all(),
+            'typographyPresets' => $typographyRegistry->presets(),
+            'typographyFonts' => $typographyRegistry->fonts(),
+            'bodyFontKeys' => $typographyRegistry->bodyFontKeys(),
+            'headingFontKeys' => $typographyRegistry->headingFontKeys(),
             'layoutRegistry' => $layoutRegistry,
             'navigation' => $navigation,
             'imageSources' => $imageSources,
@@ -151,6 +168,46 @@ class WebsitePreviewController extends Controller
         return redirect()
             ->route('businesses.website.preview', $business)
             ->with('status', "Section \"{$section->typeLabel()}\" updated.");
+    }
+
+    public function updateVisualIdentity(
+        UpdateVisualIdentityRequest $request,
+        Business $business,
+        UpdateVisualIdentity $updateVisualIdentity,
+    ): RedirectResponse {
+        $this->authorizeBusinessAccess($request, $business);
+
+        $website = $business->website()->firstOrFail();
+        $result = $updateVisualIdentity->execute($website, $request->validated());
+
+        $message = $website->isPublished()
+            ? 'Visual identity saved to your draft. Click Republish Updates when ready to push these styles live.'
+            : 'Visual identity updated cleanly in draft preview.';
+
+        $redirect = redirect()
+            ->route('businesses.website.preview', $business)
+            ->with('status', $message);
+
+        if ($result['contrast_warnings'] !== []) {
+            $redirect->with('contrast_warnings', $result['contrast_warnings']);
+        }
+
+        return $redirect;
+    }
+
+    public function resetVisualIdentity(
+        Request $request,
+        Business $business,
+        UpdateVisualIdentity $updateVisualIdentity,
+    ): RedirectResponse {
+        $this->authorizeBusinessAccess($request, $business);
+
+        $website = $business->website()->firstOrFail();
+        $updateVisualIdentity->resetToAiRecommendation($website, $business);
+
+        return redirect()
+            ->route('businesses.website.preview', $business)
+            ->with('status', 'Visual identity reset to the AI-recommended palette and typography.');
     }
 
     public function media(

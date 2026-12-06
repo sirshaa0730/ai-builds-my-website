@@ -21,13 +21,13 @@ Unlike prompt-only generators that hallucinate addresses, phone numbers, menus, 
    - `GeminiFactExtractor` extracts candidate claims backed by verbatim excerpts from untrusted source text.
    - `BusinessIdentityMatcher` flags differing locations, unconfirmed cities, or multiple matching branches as `ambiguous` and generates owner identity-confirmation prompts (`Confirm This Business` / `Not Our Business`) before running AI extraction.
    - `ConflictDetectionService` marks disagreeing claims across sources (`conflicting`) and asks the owner to confirm/reject values before publication.
-5. **Flexible AI Website Design Engine (`websites`, `website_sections`, `website_media`)**
+5. **Flexible AI Website Design Engine & Visual Identity Customization Studio (`websites`, `website_sections`, `website_media`)**
    - Generates structured JSON websites across **16 section types**, allowlisted `layout_variant`s (`SectionLayoutRegistry`), validated `style_config` options, optional sanitized `design_brief`, and dynamic `#section-*` navigation (`NavigationBuilder`).
-   - Renders 5 distinct themes (`modern_minimal`, `elegant_luxury`, `professional_corporate`, `warm_local_business`, `creative_studio`) with Vite-bundled Bunny Fonts and Tailwind CSS v4 `@container` responsive components (`Desktop` / `Tablet` / `Mobile 390px` preview).
+   - **Visual Identity Customization Studio (`VisualPaletteRegistry`, `TypographyRegistry`, `VisualIdentityResolver`, `ColorContrastChecker`):** Gives owners full control over **12 coordinated seasonal and aesthetic colour palettes** (`Cool Winter`, `Warm Summer`, `Warm Autumn`, `Clear Spring`, `Monochrome`, `Oceanic`, `Earthy Neutrals`, `Pastel Dream`, `Jewel Tones`, `Gothic Elegance`, `Minimal Luxury`, `Vintage Romance`), dedicated **Light / Dark / System Auto** appearance modes, **8 typography pairing categories** (`Instrument Sans`, `Playfair Display`, `Cormorant Garamond`, `Lora`, `Space Grotesk`, `Nunito`, `Syne`, `Dancing Script` for headings/accents only), **optional custom `#RRGGBB` colour overrides**, live WCAG 2.1 contrast warnings with accessible suggestions, live **Compare vs Saved** preview, and **Reset to AI Recommendation** — all via scoped CSS custom properties (`--vi-*`) without modifying verified factual content.
    - Supports manual section edits, per-section AI regeneration (`RegenerateWebsiteSection`), and explicit owner approval/revocation of public images (`WebsiteMediaService`) — private PDFs can never be published.
 6. **Immutable Snapshot Publishing (`PublishController`, `PublicWebsiteController`, `PublicMediaController`)**
    - `PublishFactualIntegrityGate` blocks publication if unresolved conflicts, rejected claims, or unverified factual data appear in draft sections.
-   - Freezes approved state into `websites.published_snapshot`, serving `/sites/{slug}` and `/sites/{slug}/media/{media}` publicly while isolating subsequent draft edits until republished. Unpublishing returns `404` immediately.
+   - Freezes approved state (including `visual_identity`) into `websites.published_snapshot`, serving `/sites/{slug}` and `/sites/{slug}/media/{media}` publicly while isolating subsequent draft visual or structural edits until republished. Unpublishing returns `404` immediately.
 
 ---
 
@@ -35,7 +35,7 @@ Unlike prompt-only generators that hallucinate addresses, phone numbers, menus, 
 
 - **Backend:** PHP `^8.3`, Laravel `^13.17`, `smalot/pdfparser` `^2.14`
 - **Database:** MySQL (primary application database `ai_builds_my_website`); in-memory SQLite (`phpunit.xml`) for isolated Pest tests
-- **Frontend:** Blade templates, Tailwind CSS 4 (`@tailwindcss/vite`), Vite `^8.0.0`, Bunny Fonts (`Instrument Sans`, `Playfair Display`, `Space Grotesk`, `Lora`), vanilla JavaScript
+- **Frontend:** Blade templates, Tailwind CSS 4 (`@tailwindcss/vite`), Vite `^8.0.0`, bundled Bunny Fonts (`Instrument Sans`, `Playfair Display`, `Cormorant Garamond`, `Lora`, `Space Grotesk`, `Nunito`, `Syne`, `Dancing Script`), vanilla JavaScript
 - **AI & Research:** Google Gemini API (`v1beta/models/{model}:generateContent`), OpenStreetMap Nominatim API, Wikidata Action API, Wikipedia Action API
 - **Testing & Quality:** Pest `^5.3`, Laravel Pint `^1.27`
 
@@ -50,7 +50,7 @@ Domain modules live under `app/Modules/`:
 - `Research/` — Provider registry, query builder, identity matcher, discovery runs (`DiscoverBusinessSources`, `ResolveDiscoveredSourceIdentity`)
 - `AI/` — Prompt-isolated Gemini fact extractor and design-aware website/section generator
 - `Verification/` — Fact normalization, conflict detection, duplicate detection, clarification workflows
-- `Website/` — Theme & layout registries, navigation builder, owner-approved public media, preview & section actions
+- `Website/` — Visual Identity registries (`VisualPaletteRegistry`, `TypographyRegistry`, `VisualIdentityResolver`, `ColorContrastChecker`), theme & layout registries, navigation builder, owner-approved public media, preview & section actions
 - `Publishing/` — Factual integrity gate, frozen snapshot builder, public controller & controlled public media serving
 
 Further details are documented in [DECISIONS.md](DECISIONS.md) and:
