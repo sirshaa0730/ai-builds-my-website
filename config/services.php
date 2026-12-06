@@ -41,4 +41,13 @@ return [
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
     ],
 
+    'research' => [
+        'user_agent' => env('RESEARCH_USER_AGENT', 'AIBuildsMyWebsiteResearch/1.0 (+https://example.invalid)'),
+        'nominatim_enabled' => filter_var(env('RESEARCH_NOMINATIM_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'wikidata_enabled' => filter_var(env('RESEARCH_WIKIDATA_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'wikipedia_enabled' => filter_var(env('RESEARCH_WIKIPEDIA_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'gemini_search_enabled' => filter_var(env('RESEARCH_GEMINI_SEARCH_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'max_crawl_subpages' => (int) env('RESEARCH_MAX_CRAWL_SUBPAGES', 3),
+    ],
+
 ];

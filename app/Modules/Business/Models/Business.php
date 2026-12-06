@@ -3,6 +3,7 @@
 namespace App\Modules\Business\Models;
 
 use App\Models\User;
+use App\Modules\Research\Models\ResearchRun;
 use App\Modules\Sources\Models\BusinessSource;
 use App\Modules\Verification\Models\BusinessFact;
 use App\Modules\Verification\Models\ClarificationQuestion;
@@ -138,5 +139,13 @@ class Business extends Model
     public function websiteMedia(): HasMany
     {
         return $this->hasMany(WebsiteMedia::class)->latest();
+    }
+
+    /**
+     * Get web research runs executed for this business.
+     */
+    public function researchRuns(): HasMany
+    {
+        return $this->hasMany(ResearchRun::class)->latest('id');
     }
 }

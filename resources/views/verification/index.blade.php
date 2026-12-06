@@ -177,7 +177,34 @@
 
                             <p class="mt-3 text-sm font-medium text-white">{{ $question->question_text }}</p>
 
-                            @if ($isPending)
+                            @if ($isPending && $question->question_type === 'identity_ambiguity' && $question->source)
+                                <div class="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-xs">
+                                    @if ($question->source->source_url)
+                                        <a
+                                            href="{{ $question->source->source_url }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="text-indigo-300 underline"
+                                        >
+                                            Inspect Source Link &nearr;
+                                        </a>
+                                    @endif
+                                    <form action="{{ route('businesses.research.sources.identity', [$business, $question->source]) }}" method="POST">
+                                        @csrf
+                                        <input type="hidden" name="decision" value="confirm">
+                                        <button type="submit" class="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-500/25">
+                                            Confirm This Business
+                                        </button>
+                                    </form>
+                                    <form action="{{ route('businesses.research.sources.identity', [$business, $question->source]) }}" method="POST">
+                                        @csrf
+                                        <input type="hidden" name="decision" value="reject">
+                                        <button type="submit" class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 font-medium text-amber-200 hover:bg-amber-500/20">
+                                            Not Our Business
+                                        </button>
+                                    </form>
+                                </div>
+                            @elseif ($isPending)
                                 <form
                                     action="{{ route('businesses.verification.clarifications.answer', [$business, $question]) }}"
                                     method="POST"
@@ -314,7 +341,16 @@
                                                 <div class="flex flex-wrap items-center justify-between gap-2 text-slate-400">
                                                     <span class="font-medium text-slate-200">
                                                         Source #{{ $evidence->business_source_id }}:
-                                                        {{ $evidence->source?->original_name ?? $evidence->source?->source_url ?? 'Unknown source' }}
+                                                        @if ($evidence->source?->source_url)
+                                                            <a href="{{ $evidence->source->source_url }}" target="_blank" rel="noopener noreferrer" class="text-indigo-300 underline decoration-indigo-500/40 underline-offset-2">
+                                                                {{ $evidence->source->page_title ?: $evidence->source->source_url }}
+                                                            </a>
+                                                        @else
+                                                            {{ $evidence->source?->original_name ?? 'Unknown source' }}
+                                                        @endif
+                                                        @if ($evidence->source?->discovery_provider)
+                                                            <span class="ml-1 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">{{ $evidence->source->discovery_provider }}</span>
+                                                        @endif
                                                     </span>
                                                     <span class="font-mono text-[11px]">
                                                         {{ $evidence->extraction_method }} &middot; {{ $evidence->created_at?->toDateTimeString() }}

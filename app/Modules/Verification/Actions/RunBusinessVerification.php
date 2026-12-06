@@ -24,6 +24,7 @@ class RunBusinessVerification
     {
         $processedSources = $business->sources()
             ->where('extraction_status', BusinessSource::STATUS_PROCESSED)
+            ->whereIn('identity_status', [BusinessSource::IDENTITY_CONFIRMED, BusinessSource::IDENTITY_HIGH_MATCH])
             ->whereNotNull('extracted_text')
             ->get();
 

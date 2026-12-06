@@ -4,6 +4,7 @@ namespace App\Modules\Verification\Models;
 
 use App\Models\User;
 use App\Modules\Business\Models\Business;
+use App\Modules\Sources\Models\BusinessSource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -15,6 +16,8 @@ class ClarificationQuestion extends Model
     public const string TYPE_MISSING_INFO = 'missing_info';
 
     public const string TYPE_DUPLICATE_BUSINESS = 'duplicate_business';
+
+    public const string TYPE_IDENTITY_AMBIGUITY = 'identity_ambiguity';
 
     public const string STATUS_PENDING = 'pending';
 
@@ -38,6 +41,7 @@ class ClarificationQuestion extends Model
         return [
             'business_id' => 'integer',
             'related_business_id' => 'integer',
+            'business_source_id' => 'integer',
             'selected_fact_id' => 'integer',
             'answered_by' => 'integer',
             'options_json' => 'array',
@@ -53,6 +57,11 @@ class ClarificationQuestion extends Model
     public function relatedBusiness(): BelongsTo
     {
         return $this->belongsTo(Business::class, 'related_business_id');
+    }
+
+    public function source(): BelongsTo
+    {
+        return $this->belongsTo(BusinessSource::class, 'business_source_id');
     }
 
     public function selectedFact(): BelongsTo

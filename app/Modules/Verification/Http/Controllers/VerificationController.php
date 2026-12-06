@@ -33,7 +33,7 @@ class VerificationController extends Controller
             ->get();
 
         $clarifications = $business->clarificationQuestions()
-            ->with(['facts', 'selectedFact', 'relatedBusiness'])
+            ->with(['facts', 'selectedFact', 'relatedBusiness', 'source'])
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->latest('id')
             ->get();

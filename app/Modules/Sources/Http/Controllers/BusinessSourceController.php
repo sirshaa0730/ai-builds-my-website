@@ -21,6 +21,7 @@ class BusinessSourceController extends Controller
         $this->authorizeBusinessAccess($request, $business);
 
         $sources = $business->sources()->get();
+        $latestResearchRun = $business->researchRuns()->first();
 
         $summary = [
             'total' => $sources->count(),
@@ -31,11 +32,14 @@ class BusinessSourceController extends Controller
                 BusinessSource::STATUS_OCR_REQUIRED,
                 BusinessSource::STATUS_FAILED,
             ])->count(),
+            'discovered' => $sources->filter->isDiscoveredFromResearch()->count(),
+            'ambiguous' => $sources->where('identity_status', BusinessSource::IDENTITY_AMBIGUOUS)->count(),
         ];
 
         return view('sources.index', [
             'business' => $business,
             'sources' => $sources,
+            'latestResearchRun' => $latestResearchRun,
             'summary' => $summary,
         ]);
     }

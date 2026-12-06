@@ -3,6 +3,7 @@
 namespace App\Modules\Verification\Services;
 
 use App\Modules\Business\Models\Business;
+use App\Modules\Sources\Models\BusinessSource;
 use App\Modules\Verification\Models\BusinessFact;
 
 class ConflictDetectionService
@@ -21,7 +22,7 @@ class ConflictDetectionService
                 fn ($query) => $query->whereNull('item_key'),
             )
             ->where('verification_status', '!=', BusinessFact::STATUS_REJECTED)
-            ->withCount('evidences')
+            ->with(['evidences.source'])
             ->get();
 
         if ($facts->isEmpty()) {
@@ -47,7 +48,23 @@ class ConflictDetectionService
                 continue;
             }
 
-            $fact->verification_status = $fact->evidences_count >= 2
+            // Only count eligible confirmed/high-match non-snippet sources toward automatic source_supported corroboration
+            $eligibleSources = $fact->evidences
+                ->map(fn ($evidence) => $evidence->source)
+                ->filter(function ($source): bool {
+                    if ($source === null) {
+                        return false;
+                    }
+
+                    if (! in_array($source->identity_status, [BusinessSource::IDENTITY_CONFIRMED, BusinessSource::IDENTITY_HIGH_MATCH], true)) {
+                        return false;
+                    }
+
+                    return ! in_array($source->source_type, [BusinessSource::TYPE_DIRECTORY_LISTING, BusinessSource::TYPE_REFERENCE_ARTICLE], true);
+                })
+                ->unique('id');
+
+            $fact->verification_status = $eligibleSources->count() >= 2
                 ? BusinessFact::STATUS_SOURCE_SUPPORTED
                 : BusinessFact::STATUS_AI_EXTRACTED;
             $fact->save();

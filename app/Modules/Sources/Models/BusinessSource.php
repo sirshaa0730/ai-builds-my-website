@@ -33,6 +33,26 @@ class BusinessSource extends Model
 
     public const string TYPE_GOOGLE_BUSINESS_URL = 'google_business_url';
 
+    public const string TYPE_DISCOVERED_WEB_PAGE = 'discovered_web_page';
+
+    public const string TYPE_DIRECTORY_LISTING = 'directory_listing';
+
+    public const string TYPE_REFERENCE_ARTICLE = 'reference_article';
+
+    public const string ORIGIN_MANUAL = 'manual';
+
+    public const string ORIGIN_WEB_SEARCH = 'web_search';
+
+    public const string ORIGIN_SITE_CRAWL = 'site_crawl';
+
+    public const string IDENTITY_CONFIRMED = 'confirmed';
+
+    public const string IDENTITY_HIGH_MATCH = 'high_match';
+
+    public const string IDENTITY_AMBIGUOUS = 'ambiguous';
+
+    public const string IDENTITY_REJECTED = 'rejected_identity';
+
     public const string STATUS_PENDING = 'pending';
 
     public const string STATUS_PROCESSED = 'processed';
@@ -77,6 +97,9 @@ class BusinessSource extends Model
             self::TYPE_INSTAGRAM_URL,
             self::TYPE_FACEBOOK_URL,
             self::TYPE_GOOGLE_BUSINESS_URL,
+            self::TYPE_DISCOVERED_WEB_PAGE,
+            self::TYPE_DIRECTORY_LISTING,
+            self::TYPE_REFERENCE_ARTICLE,
         ];
     }
 
@@ -95,6 +118,9 @@ class BusinessSource extends Model
             self::TYPE_INSTAGRAM_URL => 'Instagram URL',
             self::TYPE_FACEBOOK_URL => 'Facebook URL',
             self::TYPE_GOOGLE_BUSINESS_URL => 'Google Business Listing',
+            self::TYPE_DISCOVERED_WEB_PAGE => 'Discovered Web Page',
+            self::TYPE_DIRECTORY_LISTING => 'Public Directory Listing',
+            self::TYPE_REFERENCE_ARTICLE => 'Public Reference Article',
         ];
     }
 
@@ -108,7 +134,9 @@ class BusinessSource extends Model
         return [
             'business_id' => 'integer',
             'file_size' => 'integer',
+            'provider_metadata' => 'array',
             'processed_at' => 'datetime',
+            'retrieved_at' => 'datetime',
         ];
     }
 
@@ -138,6 +166,17 @@ class BusinessSource extends Model
     public function isProcessed(): bool
     {
         return $this->extraction_status === self::STATUS_PROCESSED;
+    }
+
+    public function isEligibleForVerification(): bool
+    {
+        return $this->isProcessed()
+            && in_array($this->identity_status, [self::IDENTITY_CONFIRMED, self::IDENTITY_HIGH_MATCH], true);
+    }
+
+    public function isDiscoveredFromResearch(): bool
+    {
+        return in_array($this->discovery_origin, [self::ORIGIN_WEB_SEARCH, self::ORIGIN_SITE_CRAWL], true);
     }
 
     public function typeLabel(): string

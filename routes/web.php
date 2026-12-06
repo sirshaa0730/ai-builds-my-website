@@ -4,6 +4,7 @@ use App\Modules\Business\Http\Controllers\BusinessController;
 use App\Modules\Publishing\Http\Controllers\PublicMediaController;
 use App\Modules\Publishing\Http\Controllers\PublicWebsiteController;
 use App\Modules\Publishing\Http\Controllers\PublishController;
+use App\Modules\Research\Http\Controllers\BusinessResearchController;
 use App\Modules\Sources\Http\Controllers\BusinessSourceController;
 use App\Modules\Verification\Http\Controllers\VerificationController;
 use App\Modules\Website\Http\Controllers\WebsiteMediaController;
@@ -39,6 +40,18 @@ Route::prefix('/businesses/{business}/sources')
         Route::delete('/{source}', [BusinessSourceController::class, 'destroy'])
             ->scopeBindings()
             ->name('destroy');
+    });
+
+Route::prefix('/businesses/{business}/research')
+    ->name('businesses.research.')
+    ->group(function (): void {
+        Route::post('/', [BusinessResearchController::class, 'run'])
+            ->middleware('throttle:10,1')
+            ->name('run');
+
+        Route::post('/sources/{source}/identity', [BusinessResearchController::class, 'resolveIdentity'])
+            ->scopeBindings()
+            ->name('sources.identity');
     });
 
 Route::prefix('/businesses/{business}/verification')

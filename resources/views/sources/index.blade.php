@@ -64,6 +64,95 @@
             </div>
         @endif
 
+        {{-- AI Web Research & Source Discovery Panel --}}
+        <section class="mb-6 rounded-2xl border border-indigo-500/30 bg-slate-900/80 p-6 shadow-lg shadow-black/20">
+            <div class="flex flex-col gap-4 border-b border-slate-800 pb-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-base font-semibold text-white">Verified Web Research &amp; Source Discovery</h2>
+                        <span class="rounded-full border border-indigo-400/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200">
+                            Discovered: {{ $summary['discovered'] ?? 0 }}
+                        </span>
+                        @if (($summary['ambiguous'] ?? 0) > 0)
+                            <span class="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200">
+                                Ambiguous Identity: {{ $summary['ambiguous'] }}
+                            </span>
+                        @endif
+                    </div>
+                    <p class="mt-1 text-xs text-slate-400">
+                        Searches free public sources using <strong class="text-slate-200">{{ $business->name }}</strong> ({{ $business->city ?: 'any city' }}, {{ $business->country }}) to discover your website, address, hours, and listings. Discovered results enter <strong class="text-slate-200">unverified</strong> for your review.
+                    </p>
+                </div>
+
+                <form
+                    action="{{ route('businesses.research.run', $business) }}"
+                    method="POST"
+                    data-loading-form
+                    class="flex flex-wrap items-center gap-2.5"
+                >
+                    @csrf
+                    <label for="focus_query" class="sr-only">Optional Research Focus</label>
+                    <input
+                        id="focus_query"
+                        name="focus_query"
+                        type="text"
+                        maxlength="120"
+                        value="{{ old('focus_query') }}"
+                        placeholder="Optional focus (e.g. menu, hours, official site)"
+                        class="w-64 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+                    >
+                    <button
+                        type="submit"
+                        class="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-500/20 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <span data-label-default>Discover Sources on Web</span>
+                        <span data-label-loading class="hidden items-center gap-2">Researching Web...</span>
+                    </button>
+                </form>
+            </div>
+
+            @if ($latestResearchRun !== null)
+                <div class="mt-4 flex flex-col gap-3 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-slate-300">
+                        <span>
+                            Last research query: <strong class="text-white">{{ $latestResearchRun->search_query }}</strong>
+                            @if ($latestResearchRun->completed_at)
+                                <span class="ml-2 text-slate-500">&middot; {{ $latestResearchRun->completed_at->diffForHumans() }}</span>
+                            @endif
+                        </span>
+                        <span class="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-0.5 text-[11px] uppercase tracking-wide text-slate-300">
+                            Run Status: {{ $latestResearchRun->status }}
+                        </span>
+                    </div>
+
+                    @if (is_array($latestResearchRun->provider_statuses))
+                        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                            @foreach ($latestResearchRun->provider_statuses as $providerStatus)
+                                @php
+                                    $pStat = $providerStatus['status'] ?? 'unknown';
+                                    $pClass = match ($pStat) {
+                                        'ok' => 'border-emerald-500/30 bg-emerald-500/5 text-emerald-200',
+                                        'empty' => 'border-slate-700 bg-slate-950/60 text-slate-300',
+                                        'quota_exceeded', 'unavailable' => 'border-amber-500/30 bg-amber-500/5 text-amber-200',
+                                        default => 'border-rose-500/30 bg-rose-500/5 text-rose-200',
+                                    };
+                                @endphp
+                                <div class="rounded-xl border px-3 py-2 {{ $pClass }}">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-semibold">{{ $providerStatus['label'] ?? 'Provider' }}</span>
+                                        <span class="font-mono text-[10px] uppercase">{{ $pStat }} ({{ $providerStatus['count'] ?? 0 }})</span>
+                                    </div>
+                                    @if (! empty($providerStatus['message']))
+                                        <p class="mt-1 text-[11px] opacity-80">{{ \Illuminate\Support\Str::limit($providerStatus['message'], 90) }}</p>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endif
+        </section>
+
         <div class="grid gap-6 lg:grid-cols-2">
             {{-- File Upload Card --}}
             <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 shadow-lg shadow-black/20">
@@ -243,15 +332,73 @@
                                                 {{ $source->mime_type }}
                                             </span>
                                         @endif
+                                        @if ($source->isDiscoveredFromResearch())
+                                            <span class="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200">
+                                                {{ $source->discovery_provider ?? $source->discovery_origin }}
+                                            </span>
+                                            @php
+                                                $identityBadge = match ($source->identity_status) {
+                                                    'confirmed' => 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
+                                                    'high_match' => 'border-cyan-500/30 bg-cyan-500/10 text-cyan-200',
+                                                    'ambiguous' => 'border-amber-500/30 bg-amber-500/10 text-amber-200',
+                                                    'rejected_identity' => 'border-rose-500/30 bg-rose-500/10 text-rose-200',
+                                                    default => 'border-slate-700 bg-slate-800 text-slate-300',
+                                                };
+                                                $identityLabel = match ($source->identity_status) {
+                                                    'confirmed' => 'Identity Confirmed',
+                                                    'high_match' => 'High Identity Match',
+                                                    'ambiguous' => 'Ambiguous Identity — Review Needed',
+                                                    'rejected_identity' => 'Rejected (Wrong Business)',
+                                                    default => $source->identity_status,
+                                                };
+                                            @endphp
+                                            <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium {{ $identityBadge }}">
+                                                {{ $identityLabel }}
+                                            </span>
+                                        @endif
                                     </div>
 
+                                    @if ($source->page_title)
+                                        <p class="text-sm font-semibold text-white">
+                                            {{ $source->page_title }}
+                                        </p>
+                                    @endif
+
                                     <p class="truncate text-sm font-medium text-white">
-                                        @if ($source->isUrlSource())
-                                            {{ $source->source_url }}
+                                        @if ($source->isUrlSource() && $source->source_url)
+                                            <a
+                                                href="{{ $source->source_url }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="text-indigo-300 underline decoration-indigo-500/40 underline-offset-2 hover:text-indigo-200"
+                                            >
+                                                {{ $source->source_url }}
+                                            </a>
                                         @else
                                             {{ $source->original_name }}
                                         @endif
                                     </p>
+
+                                    @if ($source->retrieved_at)
+                                        <p class="text-[11px] text-slate-500">
+                                            Retrieved {{ $source->retrieved_at->toDayDateTimeString() }} UTC
+                                            @if ($source->search_query)
+                                                &middot; Query: "{{ $source->search_query }}"
+                                            @endif
+                                        </p>
+                                    @endif
+
+                                    @if (! empty($source->provider_metadata['identity_reason']))
+                                        <p class="text-xs text-slate-400">
+                                            {{ $source->provider_metadata['identity_reason'] }}
+                                        </p>
+                                    @endif
+
+                                    @if (! empty($source->provider_metadata['snippet']) && ! $source->isProcessed())
+                                        <p class="rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
+                                            {{ $source->provider_metadata['snippet'] }}
+                                        </p>
+                                    @endif
 
                                     @if ($source->extraction_error)
                                         <p class="rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
@@ -269,20 +416,55 @@
                                     @endif
                                 </div>
 
-                                <form
-                                    action="{{ route('businesses.sources.destroy', [$business, $source]) }}"
-                                    method="POST"
-                                    class="shrink-0"
-                                >
-                                    @csrf
-                                    @method('DELETE')
-                                    <button
-                                        type="submit"
-                                        class="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition hover:bg-rose-500/20 hover:text-white"
+                                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                    @if ($source->isDiscoveredFromResearch() && $source->identity_status === 'ambiguous')
+                                        <form action="{{ route('businesses.research.sources.identity', [$business, $source]) }}" method="POST">
+                                            @csrf
+                                            <input type="hidden" name="decision" value="confirm">
+                                            <button
+                                                type="submit"
+                                                class="inline-flex items-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 hover:text-white"
+                                            >
+                                                Confirm This Business
+                                            </button>
+                                        </form>
+                                        <form action="{{ route('businesses.research.sources.identity', [$business, $source]) }}" method="POST">
+                                            @csrf
+                                            <input type="hidden" name="decision" value="reject">
+                                            <button
+                                                type="submit"
+                                                class="inline-flex items-center rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20 hover:text-white"
+                                            >
+                                                Not Our Business
+                                            </button>
+                                        </form>
+                                    @elseif ($source->isDiscoveredFromResearch() && in_array($source->identity_status, ['high_match', 'confirmed'], true))
+                                        <form action="{{ route('businesses.research.sources.identity', [$business, $source]) }}" method="POST">
+                                            @csrf
+                                            <input type="hidden" name="decision" value="reject">
+                                            <button
+                                                type="submit"
+                                                class="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-amber-500/40 hover:text-amber-200"
+                                            >
+                                                Wrong Business
+                                            </button>
+                                        </form>
+                                    @endif
+
+                                    <form
+                                        action="{{ route('businesses.sources.destroy', [$business, $source]) }}"
+                                        method="POST"
                                     >
-                                        Remove
-                                    </button>
-                                </form>
+                                        @csrf
+                                        @method('DELETE')
+                                        <button
+                                            type="submit"
+                                            class="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition hover:bg-rose-500/20 hover:text-white"
+                                        >
+                                            Remove
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         </li>
                     @endforeach
